@@ -2,6 +2,10 @@
 
 All notable changes to **Shohag Shop Inventory** will be documented in this file.
 
+## [v1.0.1] - 2026-12-17
+### Fixed
+- **First-Visit PWA Install Pop-Up:** Updated `showInstallPopupOnce()`, `beforeinstallprompt`, and the 1200ms fallback trigger so the install modal opens reliably once on a user's very first visit (even before PIN unlock or on iOS/browsers without `beforeinstallprompt`) and stays dismissed via `ssi_install_prompt_seen_v1`.
+
 ## [v1.0.0] - 2026-12-17
 ### Added
 - **Google Sheet & Apps Script Backend (`code.js`):** 4-tab spreadsheet (`Dashboard`, `Stock_Counts`, `Count_Details`, `Catalog`) with formula-safe upserts, snapshot cost locking, optional catalog cost sync, `quickAddItem`, `saveCatalog`, `deleteCount`, and POST-only PIN authentication.

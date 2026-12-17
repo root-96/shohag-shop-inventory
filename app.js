@@ -4,7 +4,7 @@
   // Unwraps Vue reactive Proxy wrappers safely (structuredClone throws DataCloneError on Proxies)
   const clone = (v) => JSON.parse(JSON.stringify(v));
   const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbzIoeiVh0xLXtn4Qp2EdZt8X7TDz9RRl1hSvDJ_8UdLWfdJ-eKzKD_aR1knV8ETunsjnw/exec';
-  const APP_VERSION = 'v1.0.0';
+  const APP_VERSION = 'v1.0.1';
   const APP_RELEASE_DATE = '17/12/2026';
   const IS_LOCALHOST = ['localhost', '127.0.0.1', '::1', ''].includes(window.location.hostname);
   const EMPTY_DB = {
@@ -1437,7 +1437,15 @@
         showToast('Local Demo রিসেট হয়েছে', 'success');
       }
 
+      function showInstallPopupOnce() {
+        if (installPromptSeen.value || isStandalone.value || isGasHosted) return;
+        if (connectDialog.value?.open || confirmDialog.value?.open || quickAddDialog.value?.open || installDialog.value?.open) return;
+        installPromptSeen.value = true;
+        installDialog.value?.showModal();
+      }
+
       async function installPwa() {
+        installPromptSeen.value = true;
         const promptEvent = deferredInstallPrompt.value;
         if (!promptEvent) {
           closeConnectModal();
@@ -1447,14 +1455,20 @@
         closeInstallModal();
         closeConnectModal();
         promptEvent.prompt();
-        const choice = await promptEvent.userChoice;
+        const choice = await promptEvent.userChoice.catch(() => ({ outcome: 'dismissed' }));
         deferredInstallPrompt.value = null;
         if (choice?.outcome === 'accepted') {
-          installPromptSeen.value = true;
           showToast('অ্যাপ ইনস্টল শুরু হয়েছে!', 'success');
         }
       }
-      function closeInstallModal() { installDialog.value?.close(); }
+      function closeInstallModal() {
+        installPromptSeen.value = true;
+        const dlg = installDialog.value;
+        if (dlg && dlg.open) {
+          dlg.close();
+          dlg.returnValue = '';
+        }
+      }
 
       onMounted(async () => {
         applyTheme();
@@ -1474,28 +1488,28 @@
         setupLightDismissFallback(installDialog.value);
         setupLightDismissFallback(confirmDialog.value);
 
-        if ('serviceWorker' in navigator) {
-          navigator.serviceWorker.register('./sw.js').catch(() => {});
+        if ('serviceWorker' in navigator && !isGasHosted) {
+          navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
         }
         window.addEventListener('beforeinstallprompt', (e) => {
           e.preventDefault();
           deferredInstallPrompt.value = e;
-          if (!isStandalone.value && !installPromptSeen.value && isUnlocked.value) {
+          if (!installPromptSeen.value && !isStandalone.value && !isGasHosted) {
             clearTimeout(installPopupTimer);
-            installPopupTimer = setTimeout(() => {
-              if (canInstallPwa.value && !installDialog.value?.open) {
-                installPromptSeen.value = true;
-                installDialog.value?.showModal();
-              }
-            }, 1400);
+            installPopupTimer = setTimeout(showInstallPopupOnce, 400);
           }
         });
         window.addEventListener('appinstalled', () => {
-          isStandalone.value = true;
-          deferredInstallPrompt.value = null;
+          clearTimeout(installPopupTimer);
           installPromptSeen.value = true;
           closeInstallModal();
+          deferredInstallPrompt.value = null;
+          isStandalone.value = true;
+          showToast('অ্যাপ ইনস্টল হয়েছে!', 'success');
         });
+        if (!installPromptSeen.value && !isStandalone.value && !isGasHosted) {
+          installPopupTimer = setTimeout(showInstallPopupOnce, 1200);
+        }
 
         if (allowLocalDemo && !effectiveApiUrl.value && db.config) {
           if (!db.config.App_PIN) db.config.App_PIN = '1234';
