@@ -1,0 +1,14 @@
+# Changelog
+
+All notable changes to **Shohag Shop Inventory** will be documented in this file.
+
+## [v1.0.0] - 2026-12-17
+### Added
+- **Google Sheet & Apps Script Backend (`code.js`):** 4-tab spreadsheet (`Dashboard`, `Stock_Counts`, `Count_Details`, `Catalog`) with formula-safe upserts, snapshot cost locking, optional catalog cost sync, `quickAddItem`, `saveCatalog`, `deleteCount`, and POST-only PIN authentication.
+- **Periodic Stocktake UI (`index.html`, `styles.css`, `app.js`):**
+  - Deep Slate Indigo & Cobalt theme with Light / Dark / System mode (`color-scheme`) and `Noto Sans Bengali` + `Plus Jakarta Sans`.
+  - **Local Input Sync & Amber Cache Highlight:** Auto-persists unsaved inputs per date (`ssi_count_draft_v1`), highlights cached input boxes in amber, displays a cached-edit banner & badge, and includes a confirmed **Clear All** reset button.
+  - Category filter pills, item search, `−`/`+` steppers, **Copy Previous Count**, **Quick + Add Item** modal (with inline new category support), and optional `Min_Qty` low-stock badges.
+  - **Report Tab:** KPI cards, per-date Category Investment Breakdown bars, Low-Stock alert panel, Weekly/Monthly/Special history filter, WhatsApp report copy, and remembered mobile **Cards / Table** toggle.
+  - **Catalog & Settings Tab:** Blank live Google Sheet ready for real items (rich sample dataset in `localhost` Demo Mode only), Category Manager, inline item editor, 3-state theme selector, and Daily PIN updater.
+- **PWA Assets:** Custom Deep Indigo inventory box `favicon.svg`, `favicon.ico`, `apple-touch-icon.png`, `icons/icon-192.png`, `icons/icon-512.png`, `icons/icon-maskable-512.png`, `manifest.webmanifest`, and network-only `sw.js`.

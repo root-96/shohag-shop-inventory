@@ -1,0 +1,874 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <title>Shohag Shop Inventory</title>
+  <meta name="color-scheme" content="light dark">
+  <script>
+    try {
+      const s = localStorage.getItem('color-scheme');
+      const v = (s === 'light' || s === 'dark') ? s : 'light dark';
+      document.querySelector('meta[name="color-scheme"]').content = v;
+      document.documentElement.dataset.bsTheme = v === 'light dark'
+        ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+        : v;
+    } catch {}
+  </script>
+  <meta name="theme-color" content="#172554">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Shop Stock">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg">
+  <link rel="icon" type="image/x-icon" href="./favicon.ico">
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous" referrerpolicy="no-referrer">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet" integrity="sha384-PPIZEGYM1v8zp5Py7UjFb79S58UeqCL9pYVnVPURKEqvioPROaVAJKKLzvH2rDnI" crossorigin="anonymous" referrerpolicy="no-referrer">
+  <link href="./styles.css?v=1.0.0" rel="stylesheet">
+</head>
+<body>
+<div id="app" v-cloak>
+  <!-- PIN Lock Gate -->
+  <main v-if="!isUnlocked" class="pin-gate d-flex align-items-center justify-content-center min-vh-100 p-3">
+    <div class="ledger-card p-4 w-100" style="max-width:360px">
+      <div class="text-center mb-3">
+        <span class="badge rounded-3 p-3 mb-2" style="background:#1E3A8A"><i class="fa-solid fa-boxes-stacked fs-4" aria-hidden="true"></i></span>
+        <h1 class="h5 fw-bold mb-1">{{ shopName }}</h1>
+        <p id="pin-hint" class="small text-secondary mb-0">ইনভেন্টরি হিসাব দেখতে পিন দিন (দিনে একবার)</p>
+      </div>
+      <form @submit.prevent="unlockWithPin">
+        <label for="pin-login" class="visually-hidden">Daily PIN</label>
+        <div class="input-group input-group-lg mb-2">
+          <input id="pin-login" name="pin" :type="showPin ? 'text' : 'password'"
+            inputmode="numeric" maxlength="8" autocomplete="current-password"
+            enterkeyhint="go" spellcheck="false" autocapitalize="none" required
+            :aria-invalid="Boolean(pinError)"
+            :aria-describedby="pinError ? 'pin-error-msg' : 'pin-hint'"
+            class="form-control text-center num fw-bold pin-input"
+            v-model.trim="pinInput" placeholder="••••" autofocus>
+          <button type="button" class="btn btn-outline-secondary"
+            :aria-pressed="showPin" :aria-label="showPin ? 'Hide PIN' : 'Show PIN'"
+            @click="showPin = !showPin">
+            <i class="fa-regular" :class="showPin ? 'fa-eye-slash' : 'fa-eye'" aria-hidden="true"></i>
+          </button>
+        </div>
+        <div v-if="pinError" id="pin-error-msg" role="alert" aria-live="assertive" class="alert alert-danger py-2 small text-center mb-2">{{ pinError }}</div>
+        <button type="submit" class="btn btn-primary btn-lg w-100 fw-semibold" :disabled="pinChecking">
+          <i class="fa-solid me-2" :class="pinChecking ? 'fa-spinner fa-spin' : 'fa-unlock'" aria-hidden="true"></i>
+          {{ pinChecking ? 'যাচাই হচ্ছে...' : 'আনলক করুন (Unlock)' }}
+        </button>
+      </form>
+      <div class="d-flex justify-content-between align-items-center mt-3 pt-2 border-top small text-secondary">
+        <span><i class="fa-solid fa-shield-halved me-1" aria-hidden="true"></i>{{ modeLabel }}</span>
+        <div class="d-flex align-items-center gap-2">
+          <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" @click="toggleTheme"
+            :aria-label="resolvedTheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'"
+            :title="resolvedTheme === 'dark' ? 'Light mode' : 'Dark mode'">
+            <i class="fa-solid" :class="resolvedTheme === 'dark' ? 'fa-sun text-warning' : 'fa-moon'" aria-hidden="true"></i>
+          </button>
+          <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none" @click="openConnectModal">Google Sheet Sync</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <template v-else>
+  <main v-if="loadingLive" class="pin-gate d-flex align-items-center justify-content-center min-vh-100 p-3">
+    <div class="ledger-card p-4 text-center" style="max-width:340px;width:100%">
+      <div class="spinner-border text-primary mb-3" role="status" aria-label="Loading live data"></div>
+      <h1 class="h6 fw-bold mb-1">{{ shopName }}</h1>
+      <p class="small text-secondary mb-0">Google Sheet থেকে লাইভ স্টক ডাটা লোড হচ্ছে...</p>
+    </div>
+  </main>
+
+  <template v-else>
+  <!-- Top Bar -->
+  <header class="topbar py-2">
+    <div class="container-lg d-flex align-items-center justify-content-between gap-2">
+      <div class="d-flex align-items-center gap-2">
+        <span class="badge rounded-2 px-2 py-2" style="background:#1E3A8A"><i class="fa-solid fa-boxes-stacked" aria-hidden="true"></i></span>
+        <div>
+          <h1 class="h6 fw-bold lh-sm mb-0">{{ shopName }}</h1>
+          <div class="small text-secondary lh-1">স্টক ও ইনভেন্টরি</div>
+        </div>
+      </div>
+      <div class="d-flex align-items-center gap-2">
+        <span class="badge" :class="isOnline ? 'badge-subtle border' : 'text-bg-warning'">
+          <i class="fa-solid" :class="isOnline ? 'fa-wifi text-success' : 'fa-plane'" aria-hidden="true"></i>
+          <span class="d-none d-sm-inline ms-1">{{ isOnline ? 'Online' : 'Offline' }}</span>
+        </span>
+        <button v-if="canInstallPwa" type="button" class="btn btn-sm btn-primary" @click="installPwa">
+          <i class="fa-solid fa-mobile-screen-button me-1" aria-hidden="true"></i>
+          <span class="d-none d-sm-inline">Install</span>
+        </button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" @click="openConnectModal">
+          <i class="fa-solid fa-table-cells me-1" aria-hidden="true"></i>
+          <span>{{ modeLabel }}</span>
+        </button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" @click="toggleTheme"
+          :aria-label="resolvedTheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'"
+          :title="resolvedTheme === 'dark' ? 'Light mode' : 'Dark mode'">
+          <i class="fa-solid" :class="resolvedTheme === 'dark' ? 'fa-sun text-warning' : 'fa-moon'" aria-hidden="true"></i>
+        </button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" @click="refreshLive" :disabled="syncing" aria-label="Sync live data">
+          <i class="fa-solid fa-arrows-rotate" :class="{ 'fa-spin': syncing }" aria-hidden="true"></i>
+        </button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" @click="lockNow" aria-label="Lock app" title="Lock">
+          <i class="fa-solid fa-lock" aria-hidden="true"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Signature Sticky Stock Valuation Bar -->
+  <section class="valuation-bar py-2 shadow-sm" v-if="activeTab === 'count'" aria-label="Live stock investment summary">
+    <div class="container-lg">
+      <div class="row g-2 align-items-center text-center text-md-start">
+        <div class="col-6 col-md-3">
+          <div class="valuation-label">মোট স্টক ইনভেস্ট (Invested)</div>
+          <div class="valuation-value num">{{ fmtMoney(liveTotalInvested) }}</div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="valuation-label">আগের তুলনায় পরিবর্তন</div>
+          <div class="valuation-value num">
+            <span class="badge rounded-pill" :class="liveChangeAmount >= 0 ? 'profit-pill' : 'loss-pill'">
+              {{ fmtSigned(liveChangeAmount) }}
+            </span>
+          </div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="valuation-label">স্টকে আইটেম / ইউনিট</div>
+          <div class="valuation-value num">{{ liveItemsCounted }} / {{ liveTotalUnits }}</div>
+        </div>
+        <div class="col-6 col-md-3 text-md-end">
+          <div v-if="cachedEditCount > 0" class="mb-1">
+            <span class="badge rounded-pill cached-pill num">
+              <i class="fa-solid fa-floppy-disk me-1" aria-hidden="true"></i>{{ cachedEditCount }} টি ক্যাশড এডিট
+            </span>
+          </div>
+          <div v-else class="valuation-label">
+            {{ isSavedDay ? 'সেভ করা হিসাব (' + formPeriodType + ')' : 'নতুন গণনা (New Count)' }}
+          </div>
+          <div class="small num text-white-50" v-if="liveLowStockCount > 0">
+            <i class="fa-solid fa-triangle-exclamation text-warning me-1" aria-hidden="true"></i>লো-স্টক: {{ liveLowStockCount }} টি
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Main Content -->
+  <main class="container-lg py-3">
+    <!-- Tab Navigation -->
+    <nav aria-label="Inventory sections" class="mb-3">
+      <ul class="nav nav-pills gap-2 flex-nowrap overflow-auto" role="tablist">
+        <li class="nav-item" role="presentation" v-for="t in tabs" :key="t.id">
+          <button type="button" class="nav-link text-nowrap" :class="{ active: activeTab === t.id }"
+            :id="'tab-' + t.id" role="tab" :aria-selected="activeTab === t.id"
+            :tabindex="activeTab === t.id ? 0 : -1"
+            @click="activeTab = t.id" @keydown="onTabKeydown($event, t.id)">
+            <i :class="t.icon" class="me-1" aria-hidden="true"></i>{{ t.label }}
+            <span v-if="t.id === 'count' && cachedEditCount > 0" class="badge text-bg-warning ms-1 num">{{ cachedEditCount }}</span>
+            <span v-if="t.id === 'report' && latestLowStockItems.length > 0" class="badge text-bg-danger ms-1 num">{{ latestLowStockItems.length }}</span>
+          </button>
+        </li>
+      </ul>
+    </nav>
+
+    <!-- TAB 1: STOCK COUNT -->
+    <section role="tabpanel" aria-labelledby="tab-count" v-show="activeTab === 'count'">
+      <!-- Date, Period & Action Bar -->
+      <div class="ledger-card p-3 mb-3">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+          <div class="d-flex flex-wrap align-items-center gap-2">
+            <button type="button" class="btn btn-sm btn-outline-secondary" @click="shiftDate(-1)" aria-label="Previous day">
+              <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+            </button>
+            <div class="date-picker-wrap">
+              <span class="num fw-semibold">{{ fmtDate(selectedDate) }}</span>
+              <i class="fa-regular fa-calendar ms-2 text-secondary" aria-hidden="true"></i>
+              <input type="date" aria-label="Stocktake date" v-model="selectedDate">
+            </div>
+            <button type="button" class="btn btn-sm btn-outline-secondary" @click="shiftDate(1)" aria-label="Next day" :disabled="isTodayDate">
+              <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+            </button>
+            <select aria-label="Count period type"
+              class="form-select form-select-sm fw-semibold"
+              :class="{ 'input-cached': isPeriodCached }"
+              style="width:auto"
+              v-model="formPeriodType">
+              <option value="Weekly">Weekly (সাপ্তাহিক)</option>
+              <option value="Monthly">Monthly (মাসিক)</option>
+              <option value="Special">Special (বিশেষ)</option>
+            </select>
+            <span class="badge" :class="isSavedDay ? 'text-bg-primary' : 'text-bg-secondary'">
+              {{ isSavedDay ? 'Saved' : 'Unsaved' }}
+            </span>
+          </div>
+
+          <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-sm btn-outline-primary" @click="copyPreviousCount" :disabled="!latestPriorCountDate">
+              <i class="fa-regular fa-copy me-1" aria-hidden="true"></i>আগের গণনা কপি
+            </button>
+            <button type="button" class="btn btn-sm btn-primary" @click="openQuickAddModal">
+              <i class="fa-solid fa-plus me-1" aria-hidden="true"></i>নতুন আইটেম
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-danger" @click="clearAllInputs" :disabled="activeCatalog.length === 0 && !cachedEditCount">
+              <i class="fa-solid fa-eraser me-1" aria-hidden="true"></i>সব মুছুন
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Amber Local Cache Banner -->
+      <div v-if="cachedEditCount > 0" class="cached-banner p-2 px-3 mb-3 d-flex flex-wrap align-items-center justify-content-between gap-2 small">
+        <div>
+          <i class="fa-solid fa-clock-rotate-left me-2" aria-hidden="true"></i>
+          <strong>হলুদ/কমলা বক্সগুলো লোকাল ক্যাশ ডাটা</strong> — রিলোড হলেও নিরাপদ, কিন্তু Google Sheet-এ এখনো সেভ হয়নি ({{ cachedEditCount }} টি পরিবর্তন)।
+        </div>
+        <button type="button" class="btn btn-sm btn-warning fw-semibold" :disabled="saving" @click="saveCount">
+          <i class="fa-solid fa-cloud-arrow-up me-1" aria-hidden="true"></i>এখন সেভ করুন
+        </button>
+      </div>
+
+      <!-- Empty Catalog Onboarding -->
+      <div v-if="activeCatalog.length === 0" class="ledger-card p-4 text-center mb-3">
+        <div class="mb-2 text-primary fs-2"><i class="fa-solid fa-box-open" aria-hidden="true"></i></div>
+        <h2 class="h6 fw-bold mb-1">আপনার ক্যাটালগে এখনো কোনো আইটেম নেই</h2>
+        <p class="small text-secondary mb-3">শুরু করতে একটি নতুন আইটেম ও ক্যাটাগরি যোগ করুন, তারপর সাপ্তাহিক বা মাসিক স্টক গণনা করুন।</p>
+        <div class="d-flex justify-content-center gap-2 flex-wrap">
+          <button type="button" class="btn btn-primary fw-semibold" @click="openQuickAddModal">
+            <i class="fa-solid fa-plus me-1" aria-hidden="true"></i>প্রথম আইটেম যোগ করুন
+          </button>
+          <button type="button" class="btn btn-outline-secondary" @click="activeTab = 'catalog'">
+            ক্যাটালগ সেটআপ দেখুন
+          </button>
+        </div>
+      </div>
+
+      <!-- Search + Category & Status Filters -->
+      <template v-else>
+        <div class="ledger-card p-2 px-3 mb-3">
+          <div class="row g-2 align-items-center">
+            <div class="col-12 col-md-5">
+              <div class="input-group input-group-sm">
+                <span class="input-group-text"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i></span>
+                <label for="count-search" class="visually-hidden">Search items</label>
+                <input id="count-search" type="search" class="form-control" v-model.trim="countSearch" placeholder="আইটেম খুঁজুন (নাম বা নোট)...">
+              </div>
+            </div>
+            <div class="col-12 col-md-7">
+              <div class="d-flex flex-wrap gap-1 justify-content-md-end">
+                <button type="button" class="btn btn-sm"
+                  :class="countViewFilter === 'all' ? 'btn-primary' : 'btn-outline-secondary'"
+                  @click="countViewFilter = 'all'">
+                  সব ({{ activeCatalog.length }})
+                </button>
+                <button type="button" class="btn btn-sm"
+                  :class="countViewFilter === 'stocked' ? 'btn-primary' : 'btn-outline-secondary'"
+                  @click="countViewFilter = 'stocked'">
+                  স্টক &gt; 0 ({{ liveItemsCounted }})
+                </button>
+                <button type="button" class="btn btn-sm"
+                  :class="countViewFilter === 'low' ? 'btn-danger' : 'btn-outline-secondary'"
+                  @click="countViewFilter = 'low'">
+                  লো-স্টক ({{ liveLowStockCount }})
+                </button>
+                <button v-if="cachedEditCount > 0" type="button" class="btn btn-sm"
+                  :class="countViewFilter === 'cached' ? 'btn-warning' : 'btn-outline-warning'"
+                  @click="countViewFilter = 'cached'">
+                  ক্যাশড ({{ cachedItemEditCount }})
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Category Filter Pills -->
+          <div class="cat-scroller mt-2 pt-2 border-top">
+            <button type="button" class="btn btn-sm rounded-pill"
+              :class="countCategoryFilter === 'ALL' ? 'btn-dark' : 'btn-outline-secondary'"
+              @click="countCategoryFilter = 'ALL'">
+              সব ক্যাটাগরি
+            </button>
+            <button type="button" class="btn btn-sm rounded-pill"
+              v-for="cat in activeCategories" :key="cat"
+              :class="countCategoryFilter === cat ? 'btn-dark' : 'btn-outline-secondary'"
+              @click="countCategoryFilter = cat">
+              {{ cat }}
+            </button>
+          </div>
+        </div>
+
+        <!-- Grouped Category Item Cards -->
+        <div v-if="groupedCountItems.length === 0" class="ledger-card p-4 text-center text-secondary mb-3">
+          এই ফিল্টারে কোনো আইটেম পাওয়া যায়নি।
+        </div>
+
+        <div class="ledger-card mb-3" v-for="group in groupedCountItems" :key="group.category">
+          <div class="ledger-card-head d-flex justify-content-between align-items-center gap-2">
+            <span>
+              <i class="fa-solid fa-layer-group me-2 text-primary" aria-hidden="true"></i>{{ group.category }}
+              <span class="small text-secondary fw-normal ms-1">({{ group.items.length }})</span>
+            </span>
+            <span class="num fw-bold">{{ fmtMoney(group.subtotal) }}</span>
+          </div>
+
+          <div class="item-count-row" v-for="it in group.items" :key="it.itemId">
+            <div class="item-meta">
+              <div class="fw-semibold d-flex flex-wrap align-items-center gap-1">
+                <span>{{ it.itemName }}</span>
+                <span class="badge badge-subtle border small fw-normal">{{ it.unit }}</span>
+                <span v-if="it.minQty > 0 && numVal(formQty[it.itemId]) <= it.minQty" class="badge badge-low-stock small">
+                  Low &le; {{ it.minQty }}
+                </span>
+              </div>
+              <div class="small text-secondary" v-if="it.note || it.minQty > 0">
+                <span v-if="it.note">{{ it.note }}</span>
+                <span v-if="it.note && it.minQty > 0"> · </span>
+                <span v-if="it.minQty > 0" class="num">Min: {{ it.minQty }}</span>
+              </div>
+            </div>
+
+            <div class="item-controls">
+              <div class="input-group input-group-sm flex-nowrap" style="width:auto">
+                <button type="button" class="btn btn-outline-secondary px-2" @click="stepQty(it.itemId, -1)" :aria-label="'Decrease ' + it.itemName">−</button>
+                <input type="number" min="0" step="any" inputmode="decimal"
+                  class="form-control qty-input num"
+                  :class="{ 'input-cached': isQtyCached(it.itemId) }"
+                  :aria-label="it.itemName + ' quantity'"
+                  :value="formQty[it.itemId]"
+                  @input="onQtyInput(it.itemId, $event.target.value)"
+                  placeholder="0">
+                <button type="button" class="btn btn-outline-secondary px-2" @click="stepQty(it.itemId, 1)" :aria-label="'Increase ' + it.itemName">+</button>
+              </div>
+
+              <span class="small text-secondary">×</span>
+
+              <div class="input-group input-group-sm flex-nowrap" style="width:auto">
+                <span class="input-group-text px-2">{{ currency }}</span>
+                <input type="number" min="0" step="any" inputmode="decimal"
+                  class="form-control cost-input num"
+                  :class="{ 'input-cached': isCostCached(it.itemId) }"
+                  :aria-label="it.itemName + ' buying cost'"
+                  :value="formCost[it.itemId]"
+                  @input="onCostInput(it.itemId, $event.target.value)"
+                  placeholder="0">
+              </div>
+
+              <span class="line-total-chip num" :class="lineTotal(it.itemId) > 0 ? 'text-primary' : 'text-secondary'">
+                {{ fmtMoney(lineTotal(it.itemId)) }}
+              </span>
+            </div>
+          </div>
+        </div>
+      </template>
+
+      <!-- Notes & Catalog Cost Update Option -->
+      <div class="ledger-card p-3 mb-3">
+        <div class="row g-2 align-items-end">
+          <div class="col-12 col-md-7">
+            <label for="count-notes" class="form-label fw-semibold mb-1">নোট / মন্তব্য (Notes)</label>
+            <input id="count-notes" type="text" class="form-control"
+              :class="{ 'input-cached': isNotesCached }"
+              v-model.trim="formNotes"
+              placeholder="যেমন: নতুন চার্জার মাল উঠেছে বা সপ্তাহের হিসাব"
+              enterkeyhint="done">
+          </div>
+          <div class="col-12 col-md-5">
+            <div class="form-check mb-md-2">
+              <input id="sync-catalog-cost" type="checkbox" class="form-check-input" v-model="updateCatalogCosts">
+              <label for="sync-catalog-cost" class="form-check-label small">
+                পরিবর্তিত কেনা দাম ক্যাটালগেও আপডেট করুন
+              </label>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Desktop Save Row -->
+      <div class="d-none d-md-flex justify-content-end gap-2">
+        <button type="button" class="btn btn-primary btn-lg px-4 fw-semibold" :disabled="saving" @click="saveCount">
+          <i class="fa-solid me-2" :class="saving ? 'fa-spinner fa-spin' : 'fa-floppy-disk'" aria-hidden="true"></i>
+          {{ saving ? 'Saving...' : 'Save Stocktake' }}
+        </button>
+      </div>
+    </section>
+
+    <!-- TAB 2: REPORT / HISTORY -->
+    <section role="tabpanel" aria-labelledby="tab-report" v-show="activeTab === 'report'">
+      <!-- 4 KPI Cards -->
+      <div class="row g-2 mb-3">
+        <div class="col-6 col-md-3" v-for="kpi in summaryKpis" :key="kpi.label">
+          <div class="ledger-card p-3 h-100">
+            <div class="small text-secondary">{{ kpi.label }}</div>
+            <div class="fs-5 fw-bold num mt-1" :class="kpi.cls">{{ kpi.val }}</div>
+            <div class="small text-secondary mt-1" v-if="kpi.sub">{{ kpi.sub }}</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Category Investment Breakdown -->
+      <div class="ledger-card mb-3">
+        <div class="ledger-card-head d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <h2 class="h6 mb-0"><i class="fa-solid fa-chart-pie me-2 text-primary" aria-hidden="true"></i>ক্যাটাগরি অনুযায়ী ইনভেস্ট (Category Breakdown)</h2>
+          <select aria-label="Select count date for breakdown" class="form-select form-select-sm" style="width:auto" v-model="reportBreakdownDate" v-if="db.counts.length > 0">
+            <option v-for="c in db.counts" :key="c.date" :value="c.date">{{ fmtDate(c.date) }} ({{ c.periodType }})</option>
+          </select>
+        </div>
+        <div class="p-3">
+          <div v-if="categoryBreakdown.length === 0" class="text-center text-secondary small py-2">
+            এখনো কোনো স্টক গণনা সেভ করা হয়নি।
+          </div>
+          <div v-else class="d-flex flex-column gap-3">
+            <div v-for="row in categoryBreakdown" :key="row.category">
+              <div class="d-flex justify-content-between align-items-baseline small mb-1 gap-2">
+                <span class="fw-semibold">{{ row.category }} <span class="text-secondary fw-normal num">({{ row.items }} items · {{ row.units }} units)</span></span>
+                <span class="num fw-bold">{{ fmtMoney(row.invested) }} <span class="text-secondary fw-normal">({{ row.pct }}%)</span></span>
+              </div>
+              <div class="cat-bar-track" role="progressbar" :aria-valuenow="row.pct" aria-valuemin="0" aria-valuemax="100">
+                <div class="cat-bar-fill" :style="{ width: row.pct + '%' }"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Low-Stock Alerts -->
+      <div class="ledger-card mb-3" v-if="latestLowStockItems.length > 0">
+        <div class="ledger-card-head d-flex justify-content-between align-items-center">
+          <h2 class="h6 mb-0 text-danger"><i class="fa-solid fa-triangle-exclamation me-2" aria-hidden="true"></i>লো-স্টক সতর্কতা ({{ latestLowStockItems.length }})</h2>
+          <button type="button" class="btn btn-sm btn-outline-primary" @click="jumpToLowStock">গণনায় দেখুন</button>
+        </div>
+        <div class="p-2 px-3">
+          <div class="d-flex justify-content-between align-items-center py-2 border-bottom small" v-for="it in latestLowStockItems" :key="it.itemId">
+            <div>
+              <span class="fw-semibold">{{ it.itemName }}</span>
+              <span class="text-secondary ms-1">({{ it.category }})</span>
+            </div>
+            <div class="num">
+              <span class="badge badge-low-stock">আছে: {{ it.qty }} {{ it.unit }}</span>
+              <span class="text-secondary ms-2">Min: {{ it.minQty }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Weekly / Monthly History Table / Cards -->
+      <div class="ledger-card">
+        <div class="ledger-card-head d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <h2 id="history-table-title" class="h6 mb-0"><i class="fa-solid fa-calendar-days me-2" aria-hidden="true"></i>স্টক গণনার ইতিহাস (History)</h2>
+          <div class="d-flex flex-wrap align-items-center gap-2">
+            <select aria-label="Filter history by period" class="form-select form-select-sm" style="width:auto" v-model="historyPeriodFilter">
+              <option value="ALL">সব সময়কাল</option>
+              <option value="Weekly">Weekly</option>
+              <option value="Monthly">Monthly</option>
+              <option value="Special">Special</option>
+            </select>
+            <button type="button" class="btn btn-sm btn-outline-success" @click="copyWhatsAppSummary" :disabled="filteredCounts.length === 0">
+              <i class="fa-brands fa-whatsapp me-1" aria-hidden="true"></i>কপি রিপোর্ট
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-secondary d-md-none"
+              @click="toggleMobileTableView"
+              :aria-pressed="mobileTableView === 'table'"
+              :aria-label="mobileTableView === 'cards' ? 'Switch to table view' : 'Switch to card view'">
+              <i class="fa-solid me-1" :class="mobileTableView === 'cards' ? 'fa-table' : 'fa-list'" aria-hidden="true"></i>
+              {{ mobileTableView === 'cards' ? 'Table' : 'Cards' }}
+            </button>
+          </div>
+        </div>
+        <div class="table-wrap" :class="{ 'mobile-cards': mobileTableView === 'cards' }" tabindex="0" role="region" aria-labelledby="history-table-title">
+          <table class="table table-hover align-middle mb-0 small">
+            <caption class="visually-hidden">Weekly and monthly stocktake history</caption>
+            <thead>
+              <tr>
+                <th scope="col">তারিখ</th>
+                <th scope="col">ধরন</th>
+                <th scope="col" class="text-end">আইটেম</th>
+                <th scope="col" class="text-end">মোট ইউনিট</th>
+                <th scope="col" class="text-end">মোট ইনভেস্ট</th>
+                <th scope="col" class="text-end">পরিবর্তন</th>
+                <th scope="col" class="text-end">লো-স্টক</th>
+                <th scope="col">নোট</th>
+                <th scope="col"><span class="visually-hidden">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="row in filteredCounts" :key="row.date">
+                <th scope="row" class="num fw-semibold">
+                  <button type="button" class="btn btn-link btn-sm p-0 num fw-semibold text-decoration-none" @click="openDate(row.date)">{{ fmtDate(row.date) }}</button>
+                </th>
+                <td data-label="ধরন">
+                  <span class="badge" :class="periodBadgeClass(row.periodType)">{{ row.periodType }}</span>
+                </td>
+                <td data-label="আইটেম" class="text-end num">{{ row.itemsCounted }}</td>
+                <td data-label="মোট ইউনিট" class="text-end num">{{ row.totalUnits }}</td>
+                <td data-label="মোট ইনভেস্ট" class="text-end num fw-bold">{{ fmtMoney(row.totalInvested) }}</td>
+                <td data-label="পরিবর্তন" class="text-end num fw-semibold" :class="row.changeAmount >= 0 ? 'text-profit' : 'text-loss'">{{ fmtSigned(row.changeAmount) }}</td>
+                <td data-label="লো-স্টক" class="text-end num">
+                  <span v-if="row.lowStockCount > 0" class="badge badge-low-stock">{{ row.lowStockCount }}</span>
+                  <span v-else class="text-secondary">0</span>
+                </td>
+                <td data-label="নোট" class="text-secondary">{{ row.notes || '—' }}</td>
+                <td class="text-end">
+                  <button type="button" class="btn btn-sm btn-link text-danger p-0" @click="deleteCount(row.date)" aria-label="Delete stocktake">
+                    <i class="fa-solid fa-trash" aria-hidden="true"></i>
+                  </button>
+                </td>
+              </tr>
+              <tr v-if="filteredCounts.length === 0">
+                <td colspan="9" class="text-center text-secondary py-4">কোনো স্টক গণনা পাওয়া যায়নি।</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: CATALOG & SETTINGS -->
+    <section role="tabpanel" aria-labelledby="tab-catalog" v-show="activeTab === 'catalog'">
+      <!-- Add New Catalog Item -->
+      <div class="ledger-card p-3 mb-3">
+        <h2 class="h6 fw-bold mb-2"><i class="fa-solid fa-plus-circle me-2 text-primary" aria-hidden="true"></i>ক্যাটালগে নতুন আইটেম যোগ করুন</h2>
+        <form class="row g-2 align-items-end" @submit.prevent="addCatalogItem">
+          <div class="col-12 col-sm-6 col-md-3">
+            <label for="cat-new-cat" class="form-label small mb-1">ক্যাটাগরি</label>
+            <select v-if="!newItemUseCustomCat && allCategories.length > 0" id="cat-new-cat" class="form-select form-select-sm" v-model="newItem.category" @change="onNewItemCatChange">
+              <option v-for="c in allCategories" :key="c" :value="c">{{ c }}</option>
+              <option value="__NEW__">+ নতুন ক্যাটাগরি লিখুন...</option>
+            </select>
+            <div v-else class="input-group input-group-sm">
+              <input id="cat-new-cat" type="text" class="form-control" v-model.trim="newItem.customCategory" placeholder="যেমন: Charger / Cable" required>
+              <button v-if="allCategories.length > 0" type="button" class="btn btn-outline-secondary" @click="newItemUseCustomCat = false" title="তালিকা থেকে নিন">✕</button>
+            </div>
+          </div>
+          <div class="col-12 col-sm-6 col-md-3">
+            <label for="cat-new-name" class="form-label small mb-1">আইটেমের নাম</label>
+            <input id="cat-new-name" type="text" class="form-control form-control-sm" v-model.trim="newItem.itemName" placeholder="যেমন: Type-C Fast Charger 20W" required>
+          </div>
+          <div class="col-4 col-md-1">
+            <label for="cat-new-unit" class="form-label small mb-1">ইউনিট</label>
+            <select id="cat-new-unit" class="form-select form-select-sm" v-model="newItem.unit">
+              <option v-for="u in unitOptions" :key="u" :value="u">{{ u }}</option>
+            </select>
+          </div>
+          <div class="col-4 col-md-2">
+            <label for="cat-new-cost" class="form-label small mb-1">কেনা দাম (৳)</label>
+            <input id="cat-new-cost" type="number" min="0" step="any" inputmode="decimal" class="form-control form-control-sm num" v-model.number="newItem.unitCost" placeholder="0" required>
+          </div>
+          <div class="col-4 col-md-1">
+            <label for="cat-new-min" class="form-label small mb-1">Min Qty</label>
+            <input id="cat-new-min" type="number" min="0" step="1" inputmode="numeric" class="form-control form-control-sm num" v-model.number="newItem.minQty" placeholder="0">
+          </div>
+          <div class="col-12 col-md-2">
+            <button type="submit" class="btn btn-sm btn-primary w-100 fw-semibold" :disabled="saving">
+              <i class="fa-solid fa-plus me-1" aria-hidden="true"></i>যোগ করুন
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Category Manager -->
+      <div class="ledger-card p-3 mb-3">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+          <h2 class="h6 fw-bold mb-0"><i class="fa-solid fa-tags me-2 text-primary" aria-hidden="true"></i>ক্যাটাগরি ম্যানেজার ({{ allCategories.length }})</h2>
+          <form class="d-flex gap-2" @submit.prevent="addCategoryOnly">
+            <label for="new-cat-only" class="visually-hidden">New category name</label>
+            <input id="new-cat-only" type="text" class="form-control form-control-sm" style="width:180px" v-model.trim="newCategoryName" placeholder="নতুন ক্যাটাগরি নাম">
+            <button type="submit" class="btn btn-sm btn-outline-primary text-nowrap">যোগ করুন</button>
+          </form>
+        </div>
+        <div v-if="allCategories.length === 0" class="small text-secondary">
+          কোনো ক্যাটাগরি নেই — উপরে থেকে যোগ করুন।
+        </div>
+        <div v-else class="d-flex flex-wrap gap-2">
+          <span class="badge badge-subtle border py-2 px-3 d-inline-flex align-items-center gap-2" v-for="c in allCategories" :key="c">
+            <span>{{ c }} <span class="text-secondary num">({{ countItemsInCat(c) }})</span></span>
+            <button v-if="countItemsInCat(c) === 0" type="button" class="btn-close" style="font-size:0.65rem" @click="removeEmptyCategory(c)" :aria-label="'Remove ' + c"></button>
+          </span>
+        </div>
+      </div>
+
+      <!-- Catalog Item List -->
+      <div class="ledger-card mb-3">
+        <div class="ledger-card-head d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <h2 class="h6 mb-0"><i class="fa-solid fa-sliders me-2" aria-hidden="true"></i>আইটেম ক্যাটালগ ({{ db.catalog.length }})</h2>
+          <button type="button" class="btn btn-sm btn-primary fw-semibold" :disabled="saving" @click="saveCatalog">
+            <i class="fa-solid fa-floppy-disk me-1" aria-hidden="true"></i>Save Catalog
+          </button>
+        </div>
+
+        <div class="p-2 px-3 border-bottom d-flex flex-wrap gap-2 align-items-center">
+          <div class="input-group input-group-sm" style="max-width:250px">
+            <span class="input-group-text"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i></span>
+            <label for="catalog-search" class="visually-hidden">Search catalog</label>
+            <input id="catalog-search" type="search" class="form-control" v-model.trim="catalogSearch" placeholder="খুঁজুন...">
+          </div>
+          <select aria-label="Filter catalog category" class="form-select form-select-sm" style="width:auto" v-model="catalogCatFilter">
+            <option value="ALL">সব ক্যাটাগরি</option>
+            <option v-for="c in allCategories" :key="c" :value="c">{{ c }}</option>
+          </select>
+          <button type="button" class="btn btn-sm" :class="catalogActiveOnly ? 'btn-dark' : 'btn-outline-secondary'" @click="catalogActiveOnly = !catalogActiveOnly">
+            শুধু সক্রিয় ({{ activeCatalog.length }})
+          </button>
+        </div>
+
+        <div class="p-2 px-3 border-bottom" v-for="it in filteredCatalog" :key="it.itemId">
+          <div class="row g-2 align-items-center">
+            <div class="col-12 col-md-3">
+              <input type="text" class="form-control form-control-sm fw-semibold" v-model.trim="it.itemName" aria-label="Item name">
+            </div>
+            <div class="col-6 col-md-2">
+              <select class="form-select form-select-sm" v-model="it.category" aria-label="Category">
+                <option v-for="c in allCategories" :key="c" :value="c">{{ c }}</option>
+              </select>
+            </div>
+            <div class="col-6 col-md-1">
+              <select class="form-select form-select-sm" v-model="it.unit" aria-label="Unit">
+                <option v-for="u in unitOptions" :key="u" :value="u">{{ u }}</option>
+              </select>
+            </div>
+            <div class="col-6 col-md-2">
+              <div class="input-group input-group-sm">
+                <span class="input-group-text">{{ currency }}</span>
+                <input type="number" min="0" step="any" class="form-control num" v-model.number="it.unitCost" aria-label="Default unit cost">
+              </div>
+            </div>
+            <div class="col-6 col-md-1">
+              <input type="number" min="0" step="1" class="form-control form-control-sm num" v-model.number="it.minQty" placeholder="Min" title="Low stock threshold" aria-label="Minimum stock threshold">
+            </div>
+            <div class="col-8 col-md-2">
+              <input type="text" class="form-control form-control-sm" v-model.trim="it.note" placeholder="নোট" aria-label="Item note">
+            </div>
+            <div class="col-4 col-md-1 d-flex align-items-center justify-content-end gap-2">
+              <div class="form-check form-switch mb-0">
+                <input type="checkbox" class="form-check-input" v-model="it.active" aria-label="Active status">
+              </div>
+              <button type="button" class="btn btn-sm btn-link text-danger p-0" @click="markCatalogItemDeleted(it)" aria-label="Remove item">
+                <i class="fa-solid fa-trash" aria-hidden="true"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div v-if="filteredCatalog.length === 0" class="p-4 text-center text-secondary small">
+          ক্যাটালগে কোনো আইটেম পাওয়া যায়নি।
+        </div>
+      </div>
+
+      <!-- Theme & Daily PIN Cards -->
+      <div class="row g-3">
+        <div class="col-12 col-md-6">
+          <div class="ledger-card p-3 h-100">
+            <h2 class="h6 fw-bold mb-2"><i class="fa-solid fa-circle-half-stroke me-2" aria-hidden="true"></i>থিম সেটিংস (Appearance)</h2>
+            <p class="small text-secondary mb-2">ডিফল্টভাবে ফোনের System থিম অনুসরণ করে। চাইলে ম্যানুয়ালি Light বা Dark সেট করতে পারেন।</p>
+            <div class="btn-group w-100" role="group" aria-label="Theme preference">
+              <button type="button" class="btn btn-sm" :class="themePref === 'system' ? 'btn-primary' : 'btn-outline-secondary'" @click="setTheme('system')">
+                System ({{ systemTheme === 'dark' ? 'Dark' : 'Light' }})
+              </button>
+              <button type="button" class="btn btn-sm" :class="themePref === 'light' ? 'btn-primary' : 'btn-outline-secondary'" @click="setTheme('light')">
+                <i class="fa-solid fa-sun me-1" aria-hidden="true"></i>Light
+              </button>
+              <button type="button" class="btn btn-sm" :class="themePref === 'dark' ? 'btn-primary' : 'btn-outline-secondary'" @click="setTheme('dark')">
+                <i class="fa-solid fa-moon me-1" aria-hidden="true"></i>Dark
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-12 col-md-6">
+          <div class="ledger-card p-3 h-100">
+            <h2 class="h6 fw-bold mb-2"><i class="fa-solid fa-key me-2" aria-hidden="true"></i>দৈনিক পিন পরিবর্তন (Change Daily PIN)</h2>
+            <p class="small text-secondary mb-2">নিরাপত্তার জন্য যেকোনো সময় নতুন পিন সেট করতে পারেন (নতুন পিন Google Sheet-এ সেভ হবে)।</p>
+            <form class="row g-2 align-items-end" @submit.prevent="updateAppPin">
+              <div class="col-8">
+                <label for="new-pin-input" class="visually-hidden">New Daily PIN</label>
+                <input id="new-pin-input" type="password" inputmode="numeric" minlength="4" maxlength="8" autocomplete="new-password"
+                  class="form-control form-control-sm num" v-model.trim="newPin" placeholder="নতুন পিন (৪-৮ সংখ্যা)" required>
+              </div>
+              <div class="col-4">
+                <button type="submit" class="btn btn-sm btn-outline-primary w-100 fw-semibold" :disabled="saving">আপডেট</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Mobile Fixed Bottom Save Dock -->
+  <div class="mobile-save-dock d-md-none" v-if="activeTab === 'count'">
+    <div class="d-flex align-items-center justify-content-between gap-2">
+      <div>
+        <div class="small text-secondary lh-1">
+          মোট ইনভেস্ট
+          <span v-if="cachedEditCount > 0" class="text-warning fw-semibold">· {{ cachedEditCount }} ক্যাশড</span>
+        </div>
+        <div class="fw-bold num fs-6">{{ fmtMoney(liveTotalInvested) }}</div>
+      </div>
+      <button type="button" class="btn btn-primary fw-semibold px-4" :disabled="saving" @click="saveCount">
+        <i class="fa-solid me-1" :class="saving ? 'fa-spinner fa-spin' : 'fa-floppy-disk'" aria-hidden="true"></i>
+        {{ saving ? 'Saving...' : 'Save Stocktake' }}
+      </button>
+    </div>
+  </div>
+  </template>
+  </template>
+
+  <!-- Quick Add Item Modal -->
+  <dialog ref="quickAddDialog" class="native-dialog" closedby="any" aria-labelledby="quick-add-title">
+    <div class="p-3 border-bottom d-flex align-items-center justify-content-between">
+      <h1 id="quick-add-title" class="h5 mb-0 fw-bold"><i class="fa-solid fa-plus-circle me-2 text-primary" aria-hidden="true"></i>নতুন আইটেম যোগ করুন</h1>
+      <button type="button" class="btn-close" aria-label="Close" @click="closeQuickAddModal"></button>
+    </div>
+    <form class="p-3" @submit.prevent="submitQuickAdd">
+      <div class="mb-2">
+        <label for="qa-cat" class="form-label small fw-semibold mb-1">ক্যাটাগরি (Category)</label>
+        <select v-if="!qaUseCustomCat && allCategories.length > 0" id="qa-cat" class="form-select form-select-sm" v-model="qaForm.category" @change="onQaCatChange">
+          <option v-for="c in allCategories" :key="c" :value="c">{{ c }}</option>
+          <option value="__NEW__">+ নতুন ক্যাটাগরি লিখুন...</option>
+        </select>
+        <div v-else class="input-group input-group-sm">
+          <input id="qa-cat" type="text" class="form-control" v-model.trim="qaForm.customCategory" placeholder="যেমন: Charger / Cable" required>
+          <button v-if="allCategories.length > 0" type="button" class="btn btn-outline-secondary" @click="qaUseCustomCat = false" title="তালিকা থেকে নিন">✕</button>
+        </div>
+      </div>
+      <div class="mb-2">
+        <label for="qa-name" class="form-label small fw-semibold mb-1">আইটেমের নাম (Item Name)</label>
+        <input id="qa-name" type="text" class="form-control form-control-sm" v-model.trim="qaForm.itemName" placeholder="যেমন: Anker 20W Charger" required>
+      </div>
+      <div class="row g-2 mb-2">
+        <div class="col-4">
+          <label for="qa-unit" class="form-label small fw-semibold mb-1">ইউনিট</label>
+          <select id="qa-unit" class="form-select form-select-sm" v-model="qaForm.unit">
+            <option v-for="u in unitOptions" :key="u" :value="u">{{ u }}</option>
+          </select>
+        </div>
+        <div class="col-4">
+          <label for="qa-cost" class="form-label small fw-semibold mb-1">কেনা দাম (৳)</label>
+          <input id="qa-cost" type="number" min="0" step="any" inputmode="decimal" class="form-control form-control-sm num" v-model.number="qaForm.unitCost" placeholder="0" required>
+        </div>
+        <div class="col-4">
+          <label for="qa-min" class="form-label small fw-semibold mb-1">Min Qty</label>
+          <input id="qa-min" type="number" min="0" step="1" inputmode="numeric" class="form-control form-control-sm num" v-model.number="qaForm.minQty" placeholder="0">
+        </div>
+      </div>
+      <div class="row g-2 mb-3">
+        <div class="col-5">
+          <label for="qa-qty" class="form-label small fw-semibold mb-1">বর্তমান স্টক (Qty)</label>
+          <input id="qa-qty" type="number" min="0" step="any" inputmode="decimal" class="form-control form-control-sm num" v-model.number="qaForm.initialQty" placeholder="0">
+        </div>
+        <div class="col-7">
+          <label for="qa-note" class="form-label small fw-semibold mb-1">নোট (ঐচ্ছিক)</label>
+          <input id="qa-note" type="text" class="form-control form-control-sm" v-model.trim="qaForm.note" placeholder="যেমন: ৩৫৳ পিস রেট">
+        </div>
+      </div>
+      <div class="d-flex justify-content-end gap-2">
+        <button type="button" class="btn btn-sm btn-outline-secondary" @click="closeQuickAddModal">বাতিল</button>
+        <button type="submit" class="btn btn-sm btn-primary fw-semibold" :disabled="saving">
+          <i class="fa-solid fa-plus me-1" aria-hidden="true"></i>যোগ করুন
+        </button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Native <dialog> Google Sheet Sync Modal -->
+  <dialog ref="connectDialog" class="native-dialog" closedby="any" aria-labelledby="connect-dialog-title">
+    <div class="p-3 border-bottom d-flex align-items-center justify-content-between">
+      <h1 id="connect-dialog-title" class="h5 mb-0 fw-bold"><i class="fa-solid fa-table-cells me-2 text-primary" aria-hidden="true"></i>Google Sheet Sync</h1>
+      <button type="button" class="btn-close" aria-label="Close" @click="closeConnectModal"></button>
+    </div>
+    <div class="p-3">
+      <p class="small text-secondary mb-2">
+        আপনার Google Apps Script Web App URL দিন, তাহলে সব ইনভেন্টরি ডাটা সরাসরি Google Sheet-এ সেভ হবে।
+      </p>
+      <label for="gas-url-input" class="form-label small fw-semibold">Apps Script Web App URL (/exec)</label>
+      <input id="gas-url-input" type="url" class="form-control form-control-sm mb-2" v-model.trim="draftApiUrl" placeholder="https://script.google.com/macros/s/.../exec">
+      <div class="d-flex flex-wrap gap-2 mt-3">
+        <button type="button" class="btn btn-sm btn-primary" @click="connectSheet">Connect &amp; Sync</button>
+        <button type="button" class="btn btn-sm btn-outline-primary" @click="useDefaultSheet">Default Sheet</button>
+        <button v-if="allowLocalDemo" type="button" class="btn btn-sm btn-outline-secondary" @click="useLocalMode">Local Demo Mode</button>
+        <button v-if="allowLocalDemo" type="button" class="btn btn-sm btn-outline-danger ms-auto" @click="resetLocalDemo">Reset Demo</button>
+      </div>
+      <div v-if="!isStandalone" class="mt-3 pt-2 border-top d-flex align-items-center justify-content-between gap-2">
+        <span class="small text-secondary"><i class="fa-solid fa-mobile-screen-button me-1" aria-hidden="true"></i>হোম স্ক্রিনে অ্যাপ হিসেবে ইনস্টল করুন</span>
+        <button type="button" class="btn btn-sm btn-outline-primary text-nowrap" @click="installPwa">
+          <i class="fa-solid fa-download me-1" aria-hidden="true"></i>Install App
+        </button>
+      </div>
+      <div class="mt-3 pt-2 border-top text-center version-badge num sync-dialog-meta">
+        <div>Shohag Shop Inventory &bull; {{ APP_VERSION }} &bull; Updated {{ APP_RELEASE_DATE }}</div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Native <dialog> PWA Install Instructions Modal -->
+  <dialog ref="installDialog" class="native-dialog" closedby="any" aria-labelledby="install-dialog-title">
+    <div class="p-3 border-bottom d-flex align-items-center justify-content-between">
+      <h1 id="install-dialog-title" class="h5 mb-0 fw-bold"><i class="fa-solid fa-mobile-screen-button me-2 text-primary" aria-hidden="true"></i>অ্যাপ ইনস্টল করুন (Install App)</h1>
+      <button type="button" class="btn-close" aria-label="Close" @click="closeInstallModal"></button>
+    </div>
+    <div class="p-3">
+      <div v-if="canInstallPwa">
+        <p class="small text-secondary mb-3">
+          এক ট্যাপেই <strong>{{ shopName }} Inventory</strong> আপনার ফোনের হোম স্ক্রিনে অ্যাপ হিসেবে সেভ করুন।
+        </p>
+        <div class="d-flex justify-content-end gap-2">
+          <button type="button" class="btn btn-sm btn-outline-secondary" @click="closeInstallModal">পরে</button>
+          <button type="button" class="btn btn-sm btn-primary fw-semibold" @click="installPwa">
+            <i class="fa-solid fa-download me-1" aria-hidden="true"></i>Install Now
+          </button>
+        </div>
+      </div>
+      <div v-else>
+        <p v-if="isIos" class="small text-secondary mb-3">
+          iPhone / iPad-এ ইনস্টল করতে Safari-এর <strong>Share</strong> বাটনে ট্যাপ করে <strong>Add to Home Screen</strong> চাপুন।
+        </p>
+        <p v-else class="small text-secondary mb-3">
+          অ্যান্ড্রয়েড ফোনে ইনস্টল করতে Chrome Menu (<strong>⋮</strong>) → <strong>Install app / Add to Home screen</strong> চাপুন।
+        </p>
+        <div class="d-flex justify-content-end">
+          <button type="button" class="btn btn-sm btn-primary fw-semibold" @click="closeInstallModal">বুঝেছি (Got it)</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Native Confirmation / Alert <dialog> -->
+  <dialog ref="confirmDialog" class="native-dialog" closedby="any" aria-labelledby="confirm-dialog-title">
+    <div class="p-3 border-bottom d-flex align-items-center justify-content-between">
+      <h1 id="confirm-dialog-title" class="h5 mb-0 fw-bold">{{ confirmState.title }}</h1>
+      <form method="dialog">
+        <button type="submit" value="cancel" class="btn-close" aria-label="Close"></button>
+      </form>
+    </div>
+    <div class="p-3">
+      <p class="mb-3 text-secondary">{{ confirmState.message }}</p>
+      <form method="dialog" class="d-flex justify-content-end gap-2">
+        <button v-if="confirmState.cancelText" type="submit" value="cancel" class="btn btn-sm btn-outline-secondary" autofocus>{{ confirmState.cancelText }}</button>
+        <button type="submit" value="confirm" class="btn btn-sm" :class="confirmState.danger ? 'btn-danger' : 'btn-primary'" :autofocus="!confirmState.cancelText">{{ confirmState.confirmText }}</button>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- Native [popover="manual"] Toast -->
+  <div ref="toastEl" popover="manual" role="status" aria-live="polite" class="app-toast" :class="['toast-' + toastState.type, { 'toast-open': toastState.open }]">
+    <div class="d-flex align-items-center gap-2">
+      <i class="fa-solid" :class="toastIcon" aria-hidden="true"></i>
+      <span>{{ toastState.title }}</span>
+    </div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/vue@3.5.13/dist/vue.global.prod.js" integrity="sha384-W/1Fp/LgAYO/oTn9Gs+PbeWuMuq1eQCnUMPCeg8POmMYchhzxctjEqtbiCIxDOON" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script src="https://unpkg.com/@vueuse/shared@10.11.1/index.iife.min.js" integrity="sha384-AZ8sJC7mcnNMm5vAQO5qjJVABXQofLgY4Kv3kYpmX+T0oWAkT2uIHTFDJ4+yFj1E" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script src="https://unpkg.com/@vueuse/core@10.11.1/index.iife.min.js" integrity="sha384-qXOlZJ2H9AlbR8CQMvPYTtViGVgqWAks044eCfs0HcU+EAZKf0I6RvKl7uO0BVH5" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script src="https://cdn.jsdelivr.net/npm/dayjs@1.11.13/dayjs.min.js" integrity="sha384-DpVxUeeBWjUvUV1czyIHJAjh+jYUZFu2lLakbdua5vbwOrBGi1UgaKCHjTC+x3Ky" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script src="./app.js?v=1.0.0"></script>
+</body>
+</html>
