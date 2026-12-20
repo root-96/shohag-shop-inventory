@@ -2,6 +2,10 @@
 
 All notable changes to **Shohag Shop Inventory** will be documented in this file.
 
+## [v1.0.3] - 2026-12-20
+### Changed
+- **Auth Cleanup:** Removed unused `ssi_pin_tier` storage key and cleaned up auth documentation.
+
 ## [v1.0.2] - 2026-12-20
 ### Fixed
 - **Strict `dd/mm/yyyy` Date Display:** Hardened `fmtDate()` against timezone drift and updated the date picker to a semantic `<label>` with `showPicker()` so every date across the UI (Count picker, Report KPIs, Category Breakdown selector, History table/cards, WhatsApp copy, confirm dialogs, and Sync modal footer) renders strictly as `dd/mm/yyyy`.

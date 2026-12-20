@@ -4,7 +4,7 @@
   // Unwraps Vue reactive Proxy wrappers safely (structuredClone throws DataCloneError on Proxies)
   const clone = (v) => JSON.parse(JSON.stringify(v));
   const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbzIoeiVh0xLXtn4Qp2EdZt8X7TDz9RRl1hSvDJ_8UdLWfdJ-eKzKD_aR1knV8ETunsjnw/exec';
-  const APP_VERSION = 'v1.0.2';
+  const APP_VERSION = 'v1.0.3';
   const APP_RELEASE_DATE = '20/12/2026';
   const IS_LOCALHOST = ['localhost', '127.0.0.1', '::1', ''].includes(window.location.hostname);
   const EMPTY_DB = {
@@ -17,7 +17,7 @@
 
   // Rich mobile-accessories demo dataset (localhost Demo Mode ONLY)
   const SEED_DB = {
-    config: { Shop_Name: 'Shohag Shop', Currency: '৳', Timezone: 'Asia/Dhaka', App_PIN: '1234', Master_PIN: '9999' },
+    config: { Shop_Name: 'Shohag Shop', Currency: '৳', Timezone: 'Asia/Dhaka', App_PIN: '1234' },
     categories: ['Charger', 'Cable', 'Cover', 'Tempered Glass', 'Earphone & Audio'],
     catalog: [
       { itemId: 'ITM-001', category: 'Charger', itemName: '20W Type-C Fast Adapter (PD)', unit: 'pcs', unitCost: 340, minQty: 5, active: true, sortOrder: 1, note: 'Original box pack' },
@@ -107,7 +107,6 @@
       // Connection & Auth state (ssi_* prefix keeps storage isolated from shohag-shop-journal)
       const apiUrl = useStorage('ssi_api_url_v2', DEFAULT_API_URL);
       const pinExpiresOn = useStorage('ssi_pin_expires_on', '');
-      const pinTier = useStorage('ssi_pin_tier', '');
       const verifiedPin = useStorage('ssi_verified_pin', '');
       const isGasHosted = Boolean(window.google && window.google.script && window.google.script.run);
       const allowLocalDemo = IS_LOCALHOST;
@@ -801,7 +800,6 @@
       function setPinSession(pin, authMeta) {
         const days = Math.max(1, Number(authMeta?.unlockDays || 1));
         verifiedPin.value = pin;
-        pinTier.value = authMeta?.pinType || (days >= 30 ? 'master' : 'daily');
         pinExpiresOn.value = dayjs().add(days - 1, 'day').format('YYYY-MM-DD');
       }
 
@@ -835,11 +833,8 @@
 
         // Localhost Demo Mode check
         const appPin = String(db.config?.App_PIN || '1234').trim();
-        const masterPin = String(db.config?.Master_PIN || '9999').trim();
-        if (entered === masterPin) {
-          setPinSession(entered, { pinType: 'master', unlockDays: 30 });
-        } else if (entered === appPin) {
-          setPinSession(entered, { pinType: 'daily', unlockDays: 1 });
+        if (entered === appPin) {
+          setPinSession(entered, { unlockDays: 1 });
         } else {
           pinError.value = 'ভুল পিন! (Local Demo PIN: 1234)';
           return;
@@ -873,7 +868,6 @@
       function lockNow() {
         verifiedPin.value = '';
         pinExpiresOn.value = '';
-        pinTier.value = '';
         pinInput.value = '';
         showToast('অ্যাপ লক করা হয়েছে', 'info');
       }
@@ -1520,9 +1514,9 @@
           installPopupTimer = setTimeout(showInstallPopupOnce, 1200);
         }
 
+        try { localStorage.removeItem('ssi_pin_tier'); } catch {}
         if (allowLocalDemo && !effectiveApiUrl.value && db.config) {
           if (!db.config.App_PIN) db.config.App_PIN = '1234';
-          if (!db.config.Master_PIN) db.config.Master_PIN = '9999';
         }
         loadDateIntoForm(selectedDate.value);
         if (isUnlocked.value && (isGasHosted || effectiveApiUrl.value)) {
