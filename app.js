@@ -4,11 +4,11 @@
   // Unwraps Vue reactive Proxy wrappers safely (structuredClone throws DataCloneError on Proxies)
   const clone = (v) => JSON.parse(JSON.stringify(v));
   const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbzIoeiVh0xLXtn4Qp2EdZt8X7TDz9RRl1hSvDJ_8UdLWfdJ-eKzKD_aR1knV8ETunsjnw/exec';
-  const APP_VERSION = 'v1.0.3';
+  const APP_VERSION = 'v1.0.4';
   const APP_RELEASE_DATE = '20/12/2026';
   const IS_LOCALHOST = ['localhost', '127.0.0.1', '::1', ''].includes(window.location.hostname);
   const EMPTY_DB = {
-    config: { Shop_Name: 'Shohag Shop', Currency: '৳', Timezone: 'Asia/Dhaka' },
+    config: { Shop_Name: 'বিসমিল্লাহ টেলিকম', Currency: '৳', Timezone: 'Asia/Dhaka' },
     categories: [],
     catalog: [],
     details: [],
@@ -17,7 +17,7 @@
 
   // Rich mobile-accessories demo dataset (localhost Demo Mode ONLY)
   const SEED_DB = {
-    config: { Shop_Name: 'Shohag Shop', Currency: '৳', Timezone: 'Asia/Dhaka', App_PIN: '1234' },
+    config: { Shop_Name: 'বিসমিল্লাহ টেলিকম', Currency: '৳', Timezone: 'Asia/Dhaka', App_PIN: '1234' },
     categories: ['Charger', 'Cable', 'Cover', 'Tempered Glass', 'Earphone & Audio'],
     catalog: [
       { itemId: 'ITM-001', category: 'Charger', itemName: '20W Type-C Fast Adapter (PD)', unit: 'pcs', unitCost: 340, minQty: 5, active: true, sortOrder: 1, note: 'Original box pack' },
@@ -329,7 +329,7 @@
       const draftApiUrl = ref(apiUrl.value);
 
       // Computed Helpers
-      const shopName = computed(() => db.config?.Shop_Name || 'Shohag Shop');
+      const shopName = computed(() => db.config?.Shop_Name || 'বিসমিল্লাহ টেলিকম');
       const currency = computed(() => db.config?.Currency || '৳');
       const modeLabel = computed(() => {
         if (isGasHosted) return 'Apps Script';

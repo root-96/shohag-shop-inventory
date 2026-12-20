@@ -2,6 +2,10 @@
 
 All notable changes to **Shohag Shop Inventory** will be documented in this file.
 
+## [v1.0.4] - 2026-12-20
+### Changed
+- **Shop Name:** Updated shop name to **বিসমিল্লাহ টেলিকম** across the live Google Sheet (`Catalog!L2`, `Dashboard!A1`), page title, PWA manifest, sync modal footer, and app/backend fallbacks.
+
 ## [v1.0.3] - 2026-12-20
 ### Changed
 - **Auth Cleanup:** Removed unused `ssi_pin_tier` storage key and cleaned up auth documentation.

@@ -25,7 +25,7 @@ function doGet(e) {
   }
 
   return HtmlService.createHtmlOutputFromFile('index')
-    .setTitle('Shohag Shop Inventory')
+    .setTitle('বিসমিল্লাহ টেলিকম — স্টক ও ইনভেন্টরি')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
@@ -180,7 +180,7 @@ function getBootstrapData_() {
   }
 
   // Config in Catalog!K2:L (never leak raw App_PIN or Master_PIN in bootstrap payload)
-  const config = { Shop_Name: 'Shohag Shop', Currency: '৳', Timezone: TZ };
+  const config = { Shop_Name: 'বিসমিল্লাহ টেলিকম', Currency: '৳', Timezone: TZ };
   const cfgRows = catalogSheet.getRange(2, 11, 19, 2).getValues();
   for (let i = 0; i < cfgRows.length; i++) {
     const k = String(cfgRows[i][0] || '').trim();

@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "Shohag Shop Inventory",
-  "short_name": "Shop Stock",
+  "name": "বিসমিল্লাহ টেলিকম — স্টক ও ইনভেন্টরি",
+  "short_name": "বিসমিল্লাহ টেলিকম",
   "description": "Weekly & monthly manual shop inventory stocktake and investment tracker synced live with Google Sheets.",
   "start_url": "./",
   "scope": "./",
