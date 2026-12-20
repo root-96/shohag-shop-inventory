@@ -4,8 +4,8 @@
   // Unwraps Vue reactive Proxy wrappers safely (structuredClone throws DataCloneError on Proxies)
   const clone = (v) => JSON.parse(JSON.stringify(v));
   const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbzIoeiVh0xLXtn4Qp2EdZt8X7TDz9RRl1hSvDJ_8UdLWfdJ-eKzKD_aR1knV8ETunsjnw/exec';
-  const APP_VERSION = 'v1.0.1';
-  const APP_RELEASE_DATE = '17/12/2026';
+  const APP_VERSION = 'v1.0.2';
+  const APP_RELEASE_DATE = '20/12/2026';
   const IS_LOCALHOST = ['localhost', '127.0.0.1', '::1', ''].includes(window.location.hostname);
   const EMPTY_DB = {
     config: { Shop_Name: 'Shohag Shop', Currency: '৳', Timezone: 'Asia/Dhaka' },
@@ -569,8 +569,17 @@
         return Array.from(groupsMap.values());
       });
 
-      // Formatting
-      const fmtDate = (d) => (d ? dayjs(d).format('DD/MM/YYYY') : '—');
+      // Formatting (always strict DD/MM/YYYY without timezone drift)
+      const fmtDate = (d) => {
+        if (!d) return '—';
+        const s = String(d).trim();
+        if (/^\d{2}\/\d{2}\/\d{4}$/.test(s)) return s;
+        const ymd = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+        if (ymd) return `${ymd[3]}/${ymd[2]}/${ymd[1]}`;
+        const parsed = dayjs(s);
+        return parsed.isValid() ? parsed.format('DD/MM/YYYY') : s;
+      };
+      const openDatePicker = (e) => { e?.target?.showPicker?.(); };
       const fmtMoney = (n) => currency.value + Math.round(Number(n) || 0).toLocaleString('en-IN');
       const fmtSigned = (n) => {
         const v = Math.round(Number(n) || 0);
@@ -1548,7 +1557,7 @@
         onQtyInput, onCostInput, stepQty, lineTotal,
         liveItemsCounted, liveTotalUnits, liveTotalInvested, liveLowStockCount, liveChangeAmount,
         isSavedDay, latestPriorCountDate, isTodayDate,
-        fmtDate, fmtMoney, fmtSigned, numVal, periodBadgeClass,
+        fmtDate, openDatePicker, fmtMoney, fmtSigned, numVal, periodBadgeClass,
         filteredCounts, summaryKpis, categoryBreakdown, latestLowStockItems,
         filteredCatalog, countItemsInCat,
         unlockWithPin, lockNow, refreshLive, onTabKeydown,
