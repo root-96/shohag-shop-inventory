@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>বিসমিল্লাহ টেলিকম — স্টক ও ইনভেন্টরি</title>
+  <meta name="color-scheme" content="light dark">
+  <script>
+    window.__deferredInstallPrompt = null;
+    window.addEventListener("beforeinstallprompt", function (e) {
+      e.preventDefault();
+      window.__deferredInstallPrompt = e;
+    });
+    (function () {
+      try {
+        var saved = localStorage.getItem("color-scheme");
+        var scheme = (saved === "light" || saved === "dark") ? saved : "light dark";
+        var meta = document.querySelector('meta[name="color-scheme"]');
+        if (meta) meta.content = scheme;
+        var prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var isDark = saved === "dark" ? true : (saved === "light" ? false : prefersDark);
+        document.documentElement.setAttribute("data-bs-theme", isDark ? "dark" : "light");
+      } catch (e) {}
+    })();
+  </script>
+  <meta name="theme-color" content="#172554">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="বিসমিল্লাহ টেলিকম">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg">
+  <link rel="icon" type="image/x-icon" href="./favicon.ico">
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet">
+  <script type="module" crossorigin src="./assets/index-rKBU_D_u.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-CiYVxurc.css">
+</head>
+<body>
+  <div id="app"></div>
+</body>
+</html>
