@@ -22,6 +22,7 @@ const GAS_WRAPPERS = {
 }
 
 export function createAuthSyncStore({
+  today,
   isGasHosted,
   dialogRefs,
   closeConnectModal,
@@ -68,6 +69,7 @@ export function createAuthSyncStore({
   const effectiveApiUrl = computed(() =>
     isGasHosted ? '' : apiUrl.value || (allowLocalDemo ? '' : DEFAULT_API_URL)
   )
+  const isRemoteMode = computed(() => isGasHosted || Boolean(effectiveApiUrl.value))
 
   const db = reactive(
     allowLocalDemo && !effectiveApiUrl.value ? clone(localDb.value) : clone(EMPTY_DB)
@@ -87,7 +89,7 @@ export function createAuthSyncStore({
     () =>
       Boolean(verifiedPin.value) &&
       Boolean(pinExpiresOn.value) &&
-      todayIso() <= pinExpiresOn.value
+      today.value <= pinExpiresOn.value
   )
 
   const shopName = computed(() => db.config?.Shop_Name || DEFAULT_SHOP_NAME)
@@ -118,19 +120,20 @@ export function createAuthSyncStore({
   function setPinSession(pin, authMeta) {
     const days = Math.max(1, Number(authMeta?.unlockDays || 1))
     verifiedPin.value = pin
-    pinExpiresOn.value = addDaysIso(todayIso(), days - 1)
+    pinExpiresOn.value = addDaysIso(today.value || todayIso(), days - 1)
   }
 
-  async function callBackend(action, payload = {}, pinOverride = null) {
+  async function callBackend(action, payload = {}, pinOverride = null, { raw = false } = {}) {
     const pin = pinOverride !== null ? pinOverride : verifiedPin.value || pinInput.value
     if (isGasHosted) {
       return new Promise((resolve, reject) => {
         const fn = GAS_WRAPPERS[action]
         const arg = action === 'bootstrap' || action === 'verifyPin' ? pin : { ...payload, pin }
         window.google.script.run
-          .withSuccessHandler((res) =>
-            res && res.ok ? resolve(res.data || res) : reject(new Error(res?.error || 'Apps Script error'))
-          )
+          .withSuccessHandler((res) => {
+            if (!res || !res.ok) return reject(new Error(res?.error || 'Apps Script error'))
+            resolve(raw ? res : res.data !== undefined ? res.data : res)
+          })
           .withFailureHandler((err) => reject(new Error(err?.message || 'Apps Script error')))[fn](arg)
       })
     }
@@ -151,30 +154,8 @@ export function createAuthSyncStore({
       throw new Error('Google Sheet থেকে সঠিক উত্তর পাওয়া যায়নি। Apps Script Deploy চেক করুন।')
     }
     if (!json.ok) throw new Error(json.error || 'Request failed')
+    if (raw) return json
     return json.data !== undefined ? json.data : json
-  }
-
-  async function fetchOrGasVerify(pin) {
-    if (isGasHosted) {
-      return new Promise((resolve, reject) => {
-        window.google.script.run
-          .withSuccessHandler((res) =>
-            res && res.ok ? resolve(res) : reject(new Error(res?.error || 'Invalid PIN'))
-          )
-          .withFailureHandler((err) => reject(new Error(err?.message || 'Apps Script error')))
-          .apiBootstrap(pin)
-      })
-    }
-    const res = await fetch(effectiveApiUrl.value, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action: 'bootstrap', pin, payload: {} }),
-      cache: 'no-store',
-      signal: AbortSignal.timeout(15000)
-    })
-    const json = JSON.parse(await res.text())
-    if (!json.ok) throw new Error(json.error || 'Invalid PIN')
-    return json
   }
 
   async function unlockWithPin() {
@@ -184,10 +165,10 @@ export function createAuthSyncStore({
       pinError.value = 'পিন লিখুন'
       return
     }
-    if (isGasHosted || effectiveApiUrl.value) {
+    if (isRemoteMode.value) {
       pinChecking.value = true
       try {
-        const res = await fetchOrGasVerify(entered)
+        const res = await callBackend('bootstrap', {}, entered, { raw: true })
         setPinSession(entered, res.auth)
         applyServerData(res.data)
         pinInput.value = ''
@@ -225,7 +206,7 @@ export function createAuthSyncStore({
   }
 
   async function refreshLive() {
-    if (!isGasHosted && !effectiveApiUrl.value) {
+    if (!isRemoteMode.value) {
       showToast(allowLocalDemo ? 'Local Demo মোডে চলছে' : 'Apps Script URL যুক্ত করুন', 'info')
       return
     }
@@ -313,7 +294,7 @@ export function createAuthSyncStore({
       showToast('পিন কমপক্ষে ৪ সংখ্যার হতে হবে', 'warning')
       return
     }
-    if (isGasHosted || effectiveApiUrl.value) {
+    if (isRemoteMode.value) {
       saving.value = true
       try {
         await callBackend('saveCatalog', { appPin: nextPin })
@@ -336,8 +317,8 @@ export function createAuthSyncStore({
 
   return {
     allowLocalDemo,
-    apiUrl,
     effectiveApiUrl,
+    isRemoteMode,
     db,
     saving,
     loadingLive,

@@ -1,6 +1,7 @@
+import { ref } from 'vue'
 import { APP_RELEASE_DATE, APP_VERSION, UNIT_OPTIONS } from '../utils/constants.js'
 import { openDatePicker } from '../utils/browser.js'
-import { fmtDate } from '../utils/date.js'
+import { fmtDate, todayIso } from '../utils/date.js'
 import {
   fmtMoney as rawFmtMoney,
   fmtSigned as rawFmtSigned,
@@ -18,12 +19,19 @@ let storeInstance = null
 export function useAppStore() {
   if (storeInstance) return storeInstance
 
+  const today = ref(todayIso())
   let catalog = null
   let count = null
+
+  function refreshTodayDate() {
+    const nowDate = todayIso()
+    if (nowDate !== today.value) today.value = nowDate
+  }
 
   const ui = createUiStore()
 
   const auth = createAuthSyncStore({
+    today,
     isGasHosted: ui.isGasHosted,
     dialogRefs: ui.dialogRefs,
     closeConnectModal: ui.closeConnectModal,
@@ -38,10 +46,10 @@ export function useAppStore() {
 
   catalog = createCatalogStore({
     db: auth.db,
-    isGasHosted: ui.isGasHosted,
-    effectiveApiUrl: auth.effectiveApiUrl,
+    isRemoteMode: auth.isRemoteMode,
     saving: auth.saving,
     dialogRefs: ui.dialogRefs,
+    closeDialog: ui.closeDialog,
     callBackend: auth.callBackend,
     applyServerData: auth.applyServerData,
     persistLocalDb: auth.persistLocalDb,
@@ -52,9 +60,9 @@ export function useAppStore() {
   })
 
   count = createCountStore({
+    today,
     db: auth.db,
-    isGasHosted: ui.isGasHosted,
-    effectiveApiUrl: auth.effectiveApiUrl,
+    isRemoteMode: auth.isRemoteMode,
     saving: auth.saving,
     activeTab: ui.activeTab,
     activeCatalog: catalog.activeCatalog,
@@ -83,6 +91,8 @@ export function useAppStore() {
     APP_VERSION,
     APP_RELEASE_DATE,
     unitOptions: UNIT_OPTIONS,
+    today,
+    refreshTodayDate,
     fmtDate,
     openDatePicker,
     fmtMoney,

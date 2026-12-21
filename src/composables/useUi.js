@@ -169,21 +169,21 @@ export function createUiStore() {
     installPopupTimer = setTimeout(showInstallPopupOnce, delayMs)
   }
 
-  function closeInstallModal() {
-    markInstallPromptSeen()
-    const dlg = dialogRefs.install
+  function closeDialog(key) {
+    const dlg = dialogRefs[key]
     if (dlg && dlg.open) {
       dlg.close()
       dlg.returnValue = ''
     }
   }
 
+  function closeInstallModal() {
+    markInstallPromptSeen()
+    closeDialog('install')
+  }
+
   function closeConnectModal() {
-    const dlg = dialogRefs.connect
-    if (dlg && dlg.open) {
-      dlg.close()
-      dlg.returnValue = ''
-    }
+    closeDialog('connect')
   }
 
   async function installPwa() {
@@ -236,6 +236,7 @@ export function createUiStore() {
     markInstallPromptSeen,
     showInstallPopupOnce,
     scheduleInstallPopup,
+    closeDialog,
     closeInstallModal,
     closeConnectModal,
     installPwa

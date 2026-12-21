@@ -95,35 +95,35 @@ const store = useAppStore()
       <div class="p-2 px-3 border-bottom" v-for="it in store.filteredCatalog.value" :key="it.itemId">
         <div class="row g-2 align-items-center">
           <div class="col-12 col-md-3">
-            <input type="text" class="form-control form-control-sm fw-semibold" v-model.trim="it.itemName" aria-label="Item name">
+            <input type="text" class="form-control form-control-sm fw-semibold" v-model.trim="it.itemName" :aria-label="'Item name for ' + it.itemName">
           </div>
           <div class="col-6 col-md-2">
-            <select class="form-select form-select-sm" v-model="it.category" aria-label="Category">
+            <select class="form-select form-select-sm" v-model="it.category" :aria-label="'Category for ' + it.itemName">
               <option v-for="c in store.allCategories.value" :key="c" :value="c">{{ c }}</option>
             </select>
           </div>
           <div class="col-6 col-md-1">
-            <select class="form-select form-select-sm" v-model="it.unit" aria-label="Unit">
+            <select class="form-select form-select-sm" v-model="it.unit" :aria-label="'Unit for ' + it.itemName">
               <option v-for="u in store.unitOptions" :key="u" :value="u">{{ u }}</option>
             </select>
           </div>
           <div class="col-6 col-md-2">
             <div class="input-group input-group-sm">
               <span class="input-group-text">{{ store.currency.value }}</span>
-              <input type="number" min="0" step="any" class="form-control num" v-model.number="it.unitCost" aria-label="Default unit cost">
+              <input type="number" min="0" step="any" class="form-control num" v-model.number="it.unitCost" :aria-label="'Default unit cost for ' + it.itemName">
             </div>
           </div>
           <div class="col-6 col-md-1">
-            <input type="number" min="0" step="1" class="form-control form-control-sm num" v-model.number="it.minQty" placeholder="Min" title="Low stock threshold" aria-label="Minimum stock threshold">
+            <input type="number" min="0" step="1" class="form-control form-control-sm num" v-model.number="it.minQty" placeholder="Min" title="Low stock threshold" :aria-label="'Minimum stock threshold for ' + it.itemName">
           </div>
           <div class="col-8 col-md-2">
-            <input type="text" class="form-control form-control-sm" v-model.trim="it.note" placeholder="নোট" aria-label="Item note">
+            <input type="text" class="form-control form-control-sm" v-model.trim="it.note" placeholder="নোট" :aria-label="'Note for ' + it.itemName">
           </div>
           <div class="col-4 col-md-1 d-flex align-items-center justify-content-end gap-2">
             <div class="form-check form-switch mb-0">
-              <input type="checkbox" class="form-check-input" v-model="it.active" aria-label="Active status">
+              <input type="checkbox" class="form-check-input" v-model="it.active" :aria-label="'Toggle ' + it.itemName">
             </div>
-            <button type="button" class="btn btn-sm btn-link text-danger p-0" @click="store.markCatalogItemDeleted(it)" aria-label="Remove item">
+            <button type="button" class="btn btn-sm btn-link text-danger p-0" @click="store.markCatalogItemDeleted(it)" :aria-label="'Remove ' + it.itemName">
               <i class="bi bi-trash" aria-hidden="true"></i>
             </button>
           </div>

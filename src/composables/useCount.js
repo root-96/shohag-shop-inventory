@@ -3,6 +3,8 @@ import { STORAGE_KEYS } from '../utils/constants.js'
 import { addDaysIso, fmtDate, nowDateTimeStr, todayIso } from '../utils/date.js'
 import { clone, lineTotalCalc, numVal } from '../utils/format.js'
 import {
+  applyDraftOverlay,
+  buildCountItemsPayload,
   computeDraftCounts,
   computeLiveTotals,
   groupCountItems,
@@ -11,9 +13,9 @@ import {
 import { safeReadJson, safeWriteJson } from '../utils/storage.js'
 
 export function createCountStore({
+  today,
   db,
-  isGasHosted,
-  effectiveApiUrl,
+  isRemoteMode,
   saving,
   activeTab,
   activeCatalog,
@@ -23,7 +25,7 @@ export function createCountStore({
   showToast,
   showDialog
 }) {
-  const selectedDate = ref(todayIso())
+  const selectedDate = ref(today.value || todayIso())
   const countDrafts = ref(safeReadJson(STORAGE_KEYS.COUNT_DRAFT, {}))
   watch(countDrafts, (val) => safeWriteJson(STORAGE_KEYS.COUNT_DRAFT, val), { deep: true })
 
@@ -44,7 +46,7 @@ export function createCountStore({
   const countCategoryFilter = ref('ALL')
   const countViewFilter = ref('all')
 
-  const isTodayDate = computed(() => selectedDate.value >= todayIso())
+  const isTodayDate = computed(() => selectedDate.value >= today.value)
 
   function currentDraft() {
     const all = countDrafts.value || {}
@@ -221,32 +223,15 @@ export function createCountStore({
 
     for (const it of db.catalog || []) {
       const det = detMap.get(it.itemId)
-      const baseQty = det ? numVal(det.qty) : 0
-      const baseCost = det ? numVal(det.unitCost) : numVal(it.unitCost)
-      savedBaseline.qtys[it.itemId] = baseQty
-      savedBaseline.costs[it.itemId] = baseCost
-      formQty[it.itemId] = baseQty
-      formCost[it.itemId] = baseCost
+      savedBaseline.qtys[it.itemId] = det ? numVal(det.qty) : 0
+      savedBaseline.costs[it.itemId] = det ? numVal(det.unitCost) : numVal(it.unitCost)
     }
 
-    formPeriodType.value = savedBaseline.periodType
-    formNotes.value = savedBaseline.notes
-
-    const draft = (countDrafts.value || {})[date]
-    if (draft) {
-      if (draft.periodType !== undefined) formPeriodType.value = draft.periodType
-      if (draft.notes !== undefined) formNotes.value = draft.notes
-      if (draft.qtys) {
-        for (const [id, q] of Object.entries(draft.qtys)) {
-          if (Object.prototype.hasOwnProperty.call(formQty, id)) formQty[id] = q
-        }
-      }
-      if (draft.costs) {
-        for (const [id, c] of Object.entries(draft.costs)) {
-          if (Object.prototype.hasOwnProperty.call(formCost, id)) formCost[id] = c
-        }
-      }
-    }
+    const merged = applyDraftOverlay(savedBaseline, (countDrafts.value || {})[date])
+    Object.assign(formQty, merged.qtys)
+    Object.assign(formCost, merged.costs)
+    formPeriodType.value = merged.periodType
+    formNotes.value = merged.notes
     nextTick(() => {
       loadingForm = false
     })
@@ -256,8 +241,7 @@ export function createCountStore({
 
   function shiftDate(delta) {
     const next = addDaysIso(selectedDate.value, delta)
-    const today = todayIso()
-    selectedDate.value = next > today ? today : next
+    selectedDate.value = next > today.value ? today.value : next
   }
 
   function openDate(date) {
@@ -323,31 +307,14 @@ export function createCountStore({
       return
     }
     const date = selectedDate.value
-    const existingDateIds = new Set(
-      (db.details || []).filter((d) => d.date === date).map((d) => d.itemId)
+    const existingDateDetails = (db.details || []).filter((d) => d.date === date)
+    const itemsPayload = buildCountItemsPayload(
+      activeCatalog.value,
+      db.catalog,
+      existingDateDetails,
+      formQty,
+      formCost
     )
-    const itemsPayload = activeCatalog.value.map((it) => ({
-      itemId: it.itemId,
-      category: it.category,
-      itemName: it.itemName,
-      unit: it.unit,
-      qty: numVal(formQty[it.itemId]),
-      unitCost: numVal(formCost[it.itemId])
-    }))
-
-    for (const oldId of existingDateIds) {
-      if (!itemsPayload.some((x) => x.itemId === oldId)) {
-        const catItem = (db.catalog || []).find((c) => c.itemId === oldId)
-        itemsPayload.push({
-          itemId: oldId,
-          category: catItem?.category || 'General',
-          itemName: catItem?.itemName || oldId,
-          unit: catItem?.unit || 'pcs',
-          qty: 0,
-          unitCost: catItem ? numVal(catItem.unitCost) : 0
-        })
-      }
-    }
 
     const payload = {
       date,
@@ -358,7 +325,7 @@ export function createCountStore({
       items: itemsPayload
     }
 
-    if (isGasHosted || effectiveApiUrl.value) {
+    if (isRemoteMode.value) {
       saving.value = true
       try {
         const data = await callBackend('saveCount', payload)
@@ -424,7 +391,7 @@ export function createCountStore({
     })
     if (!ok) return
 
-    if (isGasHosted || effectiveApiUrl.value) {
+    if (isRemoteMode.value) {
       saving.value = true
       try {
         const data = await callBackend('deleteCount', { date })
@@ -450,7 +417,6 @@ export function createCountStore({
 
   return {
     selectedDate,
-    countDrafts,
     formQty,
     formCost,
     formPeriodType,

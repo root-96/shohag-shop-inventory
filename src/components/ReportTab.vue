@@ -49,6 +49,18 @@ function renderTrendChart() {
   const labels = rows.map((r) => store.fmtDate(r.date))
   const data = rows.map((r) => Number(r.totalInvested) || 0)
 
+  if (trendChart && trendChart.canvas === el) {
+    trendChart.data.labels = labels
+    trendChart.data.datasets[0].data = data
+    trendChart.data.datasets[0].borderColor = lineColor
+    trendChart.data.datasets[0].backgroundColor = fillColor
+    trendChart.options.scales.x.ticks.color = tickColor
+    trendChart.options.scales.y.grid.color = gridColor
+    trendChart.options.scales.y.ticks.color = tickColor
+    trendChart.update()
+    return
+  }
+
   if (trendChart) {
     trendChart.destroy()
     trendChart = null
@@ -101,11 +113,7 @@ function renderTrendChart() {
   })
 }
 
-watch(
-  [() => store.sortedCountsDesc.value, () => store.resolvedTheme.value],
-  () => renderTrendChart(),
-  { deep: true }
-)
+watch([() => store.sortedCountsDesc.value, () => store.resolvedTheme.value], () => renderTrendChart())
 
 onMounted(() => renderTrendChart())
 onBeforeUnmount(() => {

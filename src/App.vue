@@ -70,6 +70,11 @@ onMounted(async () => {
     { passive: true }
   )
 
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') store.refreshTodayDate()
+  })
+  window.addEventListener('focus', store.refreshTodayDate)
+
   window.addEventListener('online', () => {
     store.isOnline.value = true
   })
@@ -102,7 +107,7 @@ onMounted(async () => {
   }
   store.loadDateIntoForm(store.selectedDate.value)
 
-  if (store.isUnlocked.value && (store.isGasHosted || store.effectiveApiUrl.value)) {
+  if (store.isUnlocked.value && store.isRemoteMode.value) {
     store.loadingLive.value = true
     try {
       const data = await store.callBackend('bootstrap')

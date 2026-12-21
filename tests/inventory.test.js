@@ -4,7 +4,9 @@ import path from 'node:path'
 import { addDaysIso, fmtDate, parseIsoDate } from '../src/utils/date.js'
 import { fmtMoney, fmtSigned, lineTotalCalc, numVal, periodBadgeClass } from '../src/utils/format.js'
 import {
+  applyDraftOverlay,
   buildCategoryBreakdown,
+  buildCountItemsPayload,
   buildWhatsAppSummary,
   computeDraftCounts,
   computeLiveTotals,
@@ -123,6 +125,40 @@ describe('Inventory domain calculations', () => {
   it('generates next sequential item ID and sort order', () => {
     expect(nextItemId(seed.catalog)).toEqual({ itemId: 'ITM-017', sortOrder: 17 })
     expect(nextItemId([])).toEqual({ itemId: 'ITM-001', sortOrder: 1 })
+  })
+
+  it('merges draft overlay onto baseline without adding unknown item IDs', () => {
+    const baseline = {
+      periodType: 'Weekly',
+      notes: 'base',
+      qtys: { 'ITM-001': 2, 'ITM-002': 3 },
+      costs: { 'ITM-001': 340, 'ITM-002': 190 }
+    }
+    const merged = applyDraftOverlay(baseline, {
+      periodType: 'Monthly',
+      notes: 'edited',
+      qtys: { 'ITM-001': 10, 'ITM-999': 5 },
+      costs: { 'ITM-002': 210 }
+    })
+    expect(merged).toEqual({
+      periodType: 'Monthly',
+      notes: 'edited',
+      qtys: { 'ITM-001': 10, 'ITM-002': 3 },
+      costs: { 'ITM-001': 340, 'ITM-002': 210 }
+    })
+  })
+
+  it('builds count items payload and zeroes out previously saved inactive items', () => {
+    const active = [seed.catalog[0]]
+    const full = [seed.catalog[0], seed.catalog[1]]
+    const existingDetails = [
+      { itemId: 'ITM-001', category: 'Charger', itemName: '20W', unit: 'pcs', unitCost: 340, qty: 4 },
+      { itemId: 'ITM-002', category: 'Charger', itemName: '18W', unit: 'pcs', unitCost: 190, qty: 7 }
+    ]
+    const payload = buildCountItemsPayload(active, full, existingDetails, { 'ITM-001': 9 }, { 'ITM-001': 350 })
+    expect(payload).toHaveLength(2)
+    expect(payload[0]).toMatchObject({ itemId: 'ITM-001', qty: 9, unitCost: 350 })
+    expect(payload[1]).toMatchObject({ itemId: 'ITM-002', qty: 0, unitCost: 190 })
   })
 
   it('formats WhatsApp summary with strict dd/mm/yyyy date and shop name', () => {

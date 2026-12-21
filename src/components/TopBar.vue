@@ -39,7 +39,8 @@ const store = useAppStore()
           <i class="bi" :class="store.resolvedTheme.value === 'dark' ? 'bi-sun-fill text-warning' : 'bi-moon-fill'" aria-hidden="true"></i>
         </button>
         <button type="button" class="btn btn-sm btn-outline-secondary" @click="store.refreshLive" :disabled="store.syncing.value" aria-label="Sync live data">
-          <i class="bi bi-arrow-repeat" :class="{ 'spinner-border spinner-border-sm border-0': store.syncing.value }" aria-hidden="true"></i>
+          <span v-if="store.syncing.value" class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+          <i v-else class="bi bi-arrow-repeat" aria-hidden="true"></i>
         </button>
         <button type="button" class="btn btn-sm btn-outline-secondary" @click="store.lockNow" aria-label="Lock app" title="Lock">
           <i class="bi bi-lock-fill" aria-hidden="true"></i>

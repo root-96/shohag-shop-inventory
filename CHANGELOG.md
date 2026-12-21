@@ -2,6 +2,14 @@
 
 All notable changes to **বিসমিল্লাহ টেলিকম — স্টক ও ইনভেন্টরি** will be documented in this file.
 
+## [v2.0.1] - 2026-12-21
+### Refactored & Fixed
+- **Unified Backend Transport:** Removed duplicate `fetchOrGasVerify()` in `useAuthSync.js` so login/unlock reuses `callBackend()` with proper JSON parse error handling.
+- **Midnight Date Rollover:** Added reactive `today` ref updated on `visibilitychange` and `focus` so `isUnlocked` and `isTodayDate` update automatically if the app stays open past midnight.
+- **Shared Helpers & Cleanup:** Added `isRemoteMode` computed, shared `closeDialog(key)` helper, `appendLocalCatalogItem()` helper, and removed unused `apiUrl` / `countDrafts` store exports.
+- **Extracted Pure Inventory Logic:** Moved `applyDraftOverlay()` and `buildCountItemsPayload()` into `src/utils/inventory.js` with Vitest coverage.
+- **UI & Accessibility Polish:** Fixed `TopBar.vue` sync spinner rendering, updated `ReportTab.vue` Chart.js instance in place (without full teardown/recreate), and added item-specific `aria-label`s to repeated `CatalogTab.vue` row inputs.
+
 ## [v2.0.0] - 2026-12-21
 ### Changed
 - **Vue 3 SFC + Vite Rebuild (`pnpm`):** Rebuilt the entire front end into modular Vue 3 Single File Components (JavaScript, no TypeScript) bundled locally with Vite, Bootstrap 5, Bootstrap Icons, and a lazy-loaded Chart.js investment trend chart on the Report tab.

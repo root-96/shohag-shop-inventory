@@ -4,10 +4,10 @@ import { nextItemId } from '../utils/inventory.js'
 
 export function createCatalogStore({
   db,
-  isGasHosted,
-  effectiveApiUrl,
+  isRemoteMode,
   saving,
   dialogRefs,
+  closeDialog,
   callBackend,
   applyServerData,
   persistLocalDb,
@@ -112,11 +112,24 @@ export function createCatalogStore({
   }
 
   function closeQuickAddModal() {
-    const dlg = dialogRefs.quickAdd
-    if (dlg && dlg.open) {
-      dlg.close()
-      dlg.returnValue = ''
-    }
+    closeDialog('quickAdd')
+  }
+
+  function appendLocalCatalogItem({ category, itemName, unit, unitCost, minQty, note }) {
+    const { itemId, sortOrder } = nextItemId(db.catalog)
+    db.catalog.push({
+      itemId,
+      category,
+      itemName,
+      unit,
+      unitCost: numVal(unitCost),
+      minQty: Math.max(0, Math.round(Number(minQty) || 0)),
+      active: true,
+      sortOrder,
+      note
+    })
+    if (!db.categories.includes(category)) db.categories.push(category)
+    return itemId
   }
 
   function onQaCatChange() {
@@ -138,7 +151,7 @@ export function createCatalogStore({
     const minQty = Math.max(0, Math.round(Number(qaForm.minQty) || 0))
     const beforeIds = new Set((db.catalog || []).map((c) => c.itemId))
 
-    if (isGasHosted || effectiveApiUrl.value) {
+    if (isRemoteMode.value) {
       saving.value = true
       try {
         const data = await callBackend('quickAddItem', {
@@ -165,19 +178,14 @@ export function createCatalogStore({
       return
     }
 
-    const { itemId, sortOrder } = nextItemId(db.catalog)
-    db.catalog.push({
-      itemId,
+    const itemId = appendLocalCatalogItem({
       category: catName,
       itemName,
       unit: qaForm.unit,
       unitCost,
       minQty,
-      active: true,
-      sortOrder,
       note: qaForm.note
     })
-    if (!db.categories.includes(catName)) db.categories.push(catName)
     persistLocalDb()
     reloadCountForm?.()
     if (initialQty > 0) onQuickAddQty?.(itemId, String(initialQty))
@@ -218,19 +226,14 @@ export function createCatalogStore({
       showToast('ক্যাটাগরি ও আইটেমের নাম দিন', 'warning')
       return
     }
-    const { itemId, sortOrder } = nextItemId(db.catalog)
-    db.catalog.push({
-      itemId,
+    appendLocalCatalogItem({
       category: catName,
       itemName,
       unit: newItem.unit,
-      unitCost: numVal(newItem.unitCost),
-      minQty: Math.max(0, Math.round(Number(newItem.minQty) || 0)),
-      active: true,
-      sortOrder,
+      unitCost: newItem.unitCost,
+      minQty: newItem.minQty,
       note: newItem.note
     })
-    if (!db.categories.includes(catName)) db.categories.push(catName)
 
     newItem.itemName = ''
     newItem.customCategory = ''
@@ -264,7 +267,7 @@ export function createCatalogStore({
       categories: clone(allCategories.value),
       deletedIds: clone(deletedCatalogIds.value)
     }
-    if (isGasHosted || effectiveApiUrl.value) {
+    if (isRemoteMode.value) {
       saving.value = true
       try {
         const data = await callBackend('saveCatalog', payload)

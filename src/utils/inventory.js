@@ -142,6 +142,60 @@ export function nextItemId(catalog) {
   }
 }
 
+export function buildCountItemsPayload(activeCatalog, fullCatalog, existingDateDetails, formQty, formCost) {
+  const itemsPayload = (activeCatalog || []).map((it) => ({
+    itemId: it.itemId,
+    category: it.category,
+    itemName: it.itemName,
+    unit: it.unit,
+    qty: numVal(formQty[it.itemId]),
+    unitCost: numVal(formCost[it.itemId])
+  }))
+
+  const included = new Set(itemsPayload.map((x) => x.itemId))
+  const byId = new Map((fullCatalog || []).map((c) => [c.itemId, c]))
+
+  for (const det of existingDateDetails || []) {
+    if (included.has(det.itemId)) continue
+    included.add(det.itemId)
+    const catItem = byId.get(det.itemId)
+    itemsPayload.push({
+      itemId: det.itemId,
+      category: catItem?.category || det.category || 'General',
+      itemName: catItem?.itemName || det.itemName || det.itemId,
+      unit: catItem?.unit || det.unit || 'pcs',
+      qty: 0,
+      unitCost: catItem ? numVal(catItem.unitCost) : numVal(det.unitCost)
+    })
+  }
+
+  return itemsPayload
+}
+
+export function applyDraftOverlay(baseline, draft) {
+  const qtys = { ...(baseline?.qtys || {}) }
+  const costs = { ...(baseline?.costs || {}) }
+  let periodType = baseline?.periodType || 'Weekly'
+  let notes = baseline?.notes || ''
+
+  if (draft) {
+    if (draft.periodType !== undefined) periodType = draft.periodType
+    if (draft.notes !== undefined) notes = draft.notes
+    if (draft.qtys) {
+      for (const [id, q] of Object.entries(draft.qtys)) {
+        if (Object.prototype.hasOwnProperty.call(qtys, id)) qtys[id] = q
+      }
+    }
+    if (draft.costs) {
+      for (const [id, c] of Object.entries(draft.costs)) {
+        if (Object.prototype.hasOwnProperty.call(costs, id)) costs[id] = c
+      }
+    }
+  }
+
+  return { periodType, notes, qtys, costs }
+}
+
 export function buildWhatsAppSummary({
   shopName,
   latest,
