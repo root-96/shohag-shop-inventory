@@ -1,4 +1,4 @@
-/* Shohag Shop Inventory — Minimal Network-Only Service Worker (No Cache of Sensitive Data) */
+/* বিসমিল্লাহ টেলিকম Inventory Tracker — Network-Only Service Worker (No CacheStorage Persistence) */
 
 self.addEventListener('install', () => {
   self.skipWaiting();
@@ -17,6 +17,5 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  // Pass directly through to network with zero CacheStorage persistence (live-only requirement)
   event.respondWith(fetch(req));
 });

@@ -1,33 +1,51 @@
-# Shohag Shop Inventory
+# বিসমিল্লাহ টেলিকম — স্টক ও ইনভেন্টরি
 
-Manual weekly & monthly inventory stocktake and investment tracker backed by **Google Sheets + Google Apps Script** (`code.js`) with a mobile-first Vue 3 + Bootstrap 5 CSS PWA front end.
+Manual weekly & monthly inventory stocktake and investment tracker built with **Vue 3 SFC + Vite + Bootstrap 5 + Chart.js**, backed by **Google Sheets + Google Apps Script** (`code.js`).
 
 **Live App (GitHub Pages):** `https://root-96.github.io/shohag-shop-inventory/`  
-**Live Google Sheet:** [Shohag Shop Inventory](https://docs.google.com/spreadsheets/d/1-LYdGFslrC_EJ0E5l8C4Cle5EVczdcu8kqSpsk1_qWg/edit)  
+**Live Google Sheet:** [বিসমিল্লাহ টেলিকম Inventory](https://docs.google.com/spreadsheets/d/1-LYdGFslrC_EJ0E5l8C4Cle5EVczdcu8kqSpsk1_qWg/edit)  
 **Release History:** See [`CHANGELOG.md`](CHANGELOG.md).
 
-## Key Features
-- **Manual Periodic Stocktake (No Barcode/QR):** Count items weekly, monthly, or on special stocktake dates with `−` / `+` steppers, inline buying-cost (`কেনা দাম`) editing, category filter, search, and **Copy Previous Count**.
-- **Local Input Sync + Amber Cache Highlight:** Any unsaved changes (`qty`, `unitCost`, `periodType`, `notes`) automatically sync to `localStorage` (`ssi_count_draft_v1`) per date so refreshes or customer interruptions never lose work. Cached inputs are highlighted in warm amber until you save to Google Sheet or tap **সব মুছুন (Clear All)**.
-- **Price-Locked History:** Each saved stocktake records `Qty × Unit_Cost` for that date in `Count_Details`, so future supplier cost changes never alter past monthly/weekly totals.
-- **Insights & Report:** Category investment breakdown (`%` bars), low-stock alerts (`Min_Qty`), Weekly/Monthly filterable history with a remembered mobile **Cards / Table** toggle, and 1-tap WhatsApp summary copy.
-- **Theme & Auth:** System / Light / Dark mode (`color-scheme`), Daily PIN (`App_PIN`, 1 day per browser).
+## Stack & Architecture
+- **Frontend:** Vue 3 (SFC, JavaScript — no TypeScript), Vite, Bootstrap 5, Bootstrap Icons, Chart.js (lazy-loaded in `ReportTab.vue`), tested with Vitest + jsdom.
+- **Modular Source:**
+  - `src/utils/` — Pure date (`dd/mm/yyyy`), formatting, storage, browser, demo dataset, and inventory math utilities.
+  - `src/composables/` — `useUi`, `useAuthSync`, `useCount`, `useCatalog`, `useReport`, and singleton coordinator `useAppStore`.
+  - `src/components/` — `PinLockScreen`, `TopBar`, `ValuationBar`, `AppTabs`, `CountTab`, `ReportTab` (async chunk), `CatalogTab`, `ToastPopover`, and native `<dialog>` modals under `dialogs/`.
+- **Build & Deploy:** Local build via `pnpm` and static deploy to the `gh-pages` branch via `gh-pages -d dist` (no GitHub-side build).
 
-## 1. Run Locally
+## Key Features
+- **Manual Periodic Stocktake (No Barcode/QR):** Count items weekly, monthly, or on special stocktake dates with `−` / `+` steppers, inline buying-cost (`কেনা দাম`) editing, category filter pills, search, and **Copy Previous Count**.
+- **Local Input Sync + Amber Cache Highlight:** Unsaved changes (`qty`, `unitCost`, `periodType`, `notes`) auto-sync to `localStorage` (`ssi_count_draft_v1`) per date and highlight in warm amber until saved to Google Sheet or cleared via **সব মুছুন (Clear All)**.
+- **Price-Locked History & Insights:** Each saved count locks `Qty × Unit_Cost`, plus KPI cards, Chart.js stock investment trend chart, category `%` breakdown bars, low-stock alerts, WhatsApp summary copy, and a remembered mobile **Cards / Table** toggle.
+- **Theme & Auth:** System / Light / Dark mode (`color-scheme`) and Daily PIN (`App_PIN`, 1 day per browser).
+
+## 1. Local Development & Testing
 
 ```powershell
-python -m http.server 8081
+pnpm install
+pnpm run dev
 ```
 
-Open `http://localhost:8081` in your browser. By default, the app connects directly to the deployed Google Apps Script Web App (`Google Sheet` mode). On public hosting, it runs strictly live-only (`cache: 'no-store'`) for Sheet data while keeping unsaved count drafts safely synced in `localStorage` until saved. Local Demo Mode (`Daily PIN: 1234`) can be switched on via **Google Sheet Sync → Local Demo Mode** on `localhost`.
+Run unit tests and production build:
 
-## 2. Live Google Sheet & PIN Modes
+```powershell
+pnpm test
+pnpm run build
+```
 
-1. The deployed Apps Script Web App URL (`https://script.google.com/macros/s/AKfycbzIoeiVh0xLXtn4Qp2EdZt8X7TDz9RRl1hSvDJ_8UdLWfdJ-eKzKD_aR1knV8ETunsjnw/exec`) is pre-configured as the default backend in `app.js`, connected to [Shohag Shop Inventory](https://docs.google.com/spreadsheets/d/1-LYdGFslrC_EJ0E5l8C4Cle5EVczdcu8kqSpsk1_qWg/edit).
-2. **Daily PIN (`App_PIN`):** Stored privately in `Catalog!K5:L5` (`1234` by default) — unlocks for **1 day** per browser and can be updated anytime in the **ক্যাটালগ ও সেটিংস** tab.
+On `localhost`, switch between **Google Sheet** and **Local Demo Mode** (`Daily PIN: 1234`) anytime inside **Google Sheet Sync**.
+
+## 2. Deploy Locally to GitHub Pages
+
+```powershell
+pnpm run deploy
+```
+
+This runs `vite build` locally and publishes `dist/` directly to the `gh-pages` branch.
+
+## 3. Live Google Sheet Backend
+
+1. Deployed Apps Script Web App URL is pre-configured in `src/utils/constants.js`, connected to [বিসমিল্লাহ টেলিকম Inventory](https://docs.google.com/spreadsheets/d/1-LYdGFslrC_EJ0E5l8C4Cle5EVczdcu8kqSpsk1_qWg/edit).
+2. **Daily PIN (`App_PIN`):** Stored in `Catalog!K5:L5` (`1234` by default) — changeable anytime in **ক্যাটালগ ও সেটিংস**.
 3. To re-deploy backend changes in [`code.js`](code.js): run `clasp push` and deploy a new Web App version (**Execute as:** `Me`, **Who has access:** `Anyone`).
-
-## 3. Install as Android / Mobile App (PWA)
-
-- Includes `manifest.webmanifest`, 192×192 / 512×512 / maskable icons (`icons/icon-*.png`), and a strictly **network-only** service worker (`sw.js`) so live ledger data is never served stale.
-- Open the hosted URL in Chrome on Android and tap **Install** (or **⋮ → Install app / Add to Home screen**).

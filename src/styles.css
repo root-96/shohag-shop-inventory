@@ -198,13 +198,12 @@
   border: 1px solid color-mix(in srgb, var(--low-ink) 28%, transparent);
 }
 
-[v-cloak] { display: none; }
-
 body {
   background: var(--bg-canvas);
   color: var(--ink);
   font-family: 'Noto Sans Bengali', 'Plus Jakarta Sans', system-ui, sans-serif;
   font-size: 15px;
+  font-size-adjust: from-font;
   padding-bottom: 5.5rem;
 }
 
@@ -391,6 +390,12 @@ input[type="number"]:focus::placeholder {
   background: linear-gradient(90deg, #1E3A8A, #3B82F6);
 }
 
+.chart-box {
+  position: relative;
+  height: 240px;
+  width: 100%;
+}
+
 /* Tablist with non-color active indicator (WCAG 1.4.1 & Forced Colors Mode) */
 .nav-pills .nav-link {
   position: relative;
@@ -458,6 +463,12 @@ input[type="number"]:focus::placeholder {
   width: calc(100% - 2rem);
   max-width: 450px;
   box-shadow: 0 20px 45px rgba(15, 23, 42, 0.25);
+}
+
+.install-app-icon {
+  border-radius: 10px;
+  flex-shrink: 0;
+  border: 1px solid var(--line);
 }
 
 dialog:modal {
