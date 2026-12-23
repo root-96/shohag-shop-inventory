@@ -61,9 +61,9 @@ const store = useAppStore()
         কোনো ক্যাটাগরি নেই — উপরে থেকে যোগ করুন।
       </div>
       <div v-else class="d-flex flex-wrap gap-2">
-        <span class="badge badge-subtle border py-2 px-3 d-inline-flex align-items-center gap-2" v-for="c in store.allCategories.value" :key="c">
+        <span class="badge badge-subtle border py-1 px-2 d-inline-flex align-items-center gap-1" v-for="c in store.allCategories.value" :key="c">
           <span>{{ c }} <span class="text-secondary num">({{ store.countItemsInCat(c) }})</span></span>
-          <button v-if="store.countItemsInCat(c) === 0" type="button" class="btn-close" style="font-size: 0.65rem;" @click="store.removeEmptyCategory(c)" :aria-label="'Remove ' + c"></button>
+          <button v-if="store.countItemsInCat(c) === 0" type="button" class="btn-close icon-action-btn" style="font-size: 0.65rem;" @click="store.removeEmptyCategory(c)" :aria-label="'Remove ' + c"></button>
         </span>
       </div>
     </div>
@@ -71,8 +71,11 @@ const store = useAppStore()
     <!-- Catalog Item List -->
     <div class="ledger-card mb-3">
       <div class="ledger-card-head d-flex flex-wrap justify-content-between align-items-center gap-2">
-        <h2 class="h6 mb-0"><i class="bi bi-sliders me-2" aria-hidden="true"></i>আইটেম ক্যাটালগ ({{ store.db.catalog.length }})</h2>
-        <button type="button" class="btn btn-sm btn-primary fw-semibold" :disabled="store.saving.value" @click="store.saveCatalog">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <h2 class="h6 mb-0"><i class="bi bi-sliders me-2" aria-hidden="true"></i>আইটেম ক্যাটালগ ({{ store.db.catalog.length }})</h2>
+          <span v-if="store.catalogDirty.value" class="badge text-bg-warning">অসংরক্ষিত</span>
+        </div>
+        <button type="button" class="btn btn-sm fw-semibold" :class="store.catalogDirty.value ? 'btn-warning' : 'btn-primary'" :disabled="store.saving.value" @click="store.saveCatalog">
           <i class="bi bi-floppy me-1" aria-hidden="true"></i>Save Catalog
         </button>
       </div>
@@ -87,7 +90,7 @@ const store = useAppStore()
           <option value="ALL">সব ক্যাটাগরি</option>
           <option v-for="c in store.allCategories.value" :key="c" :value="c">{{ c }}</option>
         </select>
-        <button type="button" class="btn btn-sm" :class="store.catalogActiveOnly.value ? 'btn-dark' : 'btn-outline-secondary'" @click="store.catalogActiveOnly.value = !store.catalogActiveOnly.value">
+        <button type="button" class="btn btn-sm" :class="store.catalogActiveOnly.value ? 'btn-dark' : 'btn-outline-secondary'" :aria-pressed="store.catalogActiveOnly.value" @click="store.catalogActiveOnly.value = !store.catalogActiveOnly.value">
           শুধু সক্রিয় ({{ store.activeCatalog.value.length }})
         </button>
       </div>
@@ -95,35 +98,35 @@ const store = useAppStore()
       <div class="p-2 px-3 border-bottom" v-for="it in store.filteredCatalog.value" :key="it.itemId">
         <div class="row g-2 align-items-center">
           <div class="col-12 col-md-3">
-            <input type="text" class="form-control form-control-sm fw-semibold" v-model.trim="it.itemName" :aria-label="'Item name for ' + it.itemName">
+            <input type="text" class="form-control form-control-sm fw-semibold" v-model.trim="it.itemName" @input="store.markCatalogDirty" :aria-label="'Item name for ' + (it.itemName || it.itemId)">
           </div>
           <div class="col-6 col-md-2">
-            <select class="form-select form-select-sm" v-model="it.category" :aria-label="'Category for ' + it.itemName">
+            <select class="form-select form-select-sm" v-model="it.category" @change="store.markCatalogDirty" :aria-label="'Category for ' + (it.itemName || it.itemId)">
               <option v-for="c in store.allCategories.value" :key="c" :value="c">{{ c }}</option>
             </select>
           </div>
           <div class="col-6 col-md-1">
-            <select class="form-select form-select-sm" v-model="it.unit" :aria-label="'Unit for ' + it.itemName">
+            <select class="form-select form-select-sm" v-model="it.unit" @change="store.markCatalogDirty" :aria-label="'Unit for ' + (it.itemName || it.itemId)">
               <option v-for="u in store.unitOptions" :key="u" :value="u">{{ u }}</option>
             </select>
           </div>
           <div class="col-6 col-md-2">
             <div class="input-group input-group-sm">
               <span class="input-group-text">{{ store.currency.value }}</span>
-              <input type="number" min="0" step="any" class="form-control num" v-model.number="it.unitCost" :aria-label="'Default unit cost for ' + it.itemName">
+              <input type="number" min="0" step="any" class="form-control num" v-model.number="it.unitCost" @input="store.markCatalogDirty" :aria-label="'Default unit cost for ' + (it.itemName || it.itemId)">
             </div>
           </div>
           <div class="col-6 col-md-1">
-            <input type="number" min="0" step="1" class="form-control form-control-sm num" v-model.number="it.minQty" placeholder="Min" title="Low stock threshold" :aria-label="'Minimum stock threshold for ' + it.itemName">
+            <input type="number" min="0" step="1" class="form-control form-control-sm num" v-model.number="it.minQty" @input="store.markCatalogDirty" placeholder="Min" title="Low stock threshold" :aria-label="'Minimum stock threshold for ' + (it.itemName || it.itemId)">
           </div>
           <div class="col-8 col-md-2">
-            <input type="text" class="form-control form-control-sm" v-model.trim="it.note" placeholder="নোট" :aria-label="'Note for ' + it.itemName">
+            <input type="text" class="form-control form-control-sm" v-model.trim="it.note" @input="store.markCatalogDirty" placeholder="নোট" :aria-label="'Note for ' + (it.itemName || it.itemId)">
           </div>
           <div class="col-4 col-md-1 d-flex align-items-center justify-content-end gap-2">
             <div class="form-check form-switch mb-0">
-              <input type="checkbox" class="form-check-input" v-model="it.active" :aria-label="'Toggle ' + it.itemName">
+              <input type="checkbox" class="form-check-input" v-model="it.active" @change="store.markCatalogDirty" :aria-label="'Toggle ' + (it.itemName || it.itemId)">
             </div>
-            <button type="button" class="btn btn-sm btn-link text-danger p-0" @click="store.markCatalogItemDeleted(it)" :aria-label="'Remove ' + it.itemName">
+            <button type="button" class="btn btn-sm btn-link text-danger p-0 icon-action-btn" @click="store.markCatalogItemDeleted(it)" :aria-label="'Remove ' + (it.itemName || it.itemId)">
               <i class="bi bi-trash" aria-hidden="true"></i>
             </button>
           </div>

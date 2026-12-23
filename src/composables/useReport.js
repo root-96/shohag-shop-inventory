@@ -21,9 +21,16 @@ export function createReportStore({
   const historyPeriodFilter = ref('ALL')
   const reportBreakdownDate = ref('')
 
-  const sortedCountsDesc = computed(() =>
-    [...(db.counts || [])].sort((a, b) => b.date.localeCompare(a.date))
-  )
+  const sortedCountsDesc = computed(() => {
+    const sorted = (db.counts || []).toSorted((a, b) => b.date.localeCompare(a.date))
+    return sorted.map((curr, idx) => {
+      const prev = sorted[idx + 1]
+      const changeAmount = prev
+        ? (Number(curr.totalInvested) || 0) - (Number(prev.totalInvested) || 0)
+        : 0
+      return { ...curr, changeAmount }
+    })
+  })
 
   watch(
     sortedCountsDesc,

@@ -27,7 +27,6 @@ export function createCountStore({
 }) {
   const selectedDate = ref(today.value || todayIso())
   const countDrafts = ref(safeReadJson(STORAGE_KEYS.COUNT_DRAFT, {}))
-  watch(countDrafts, (val) => safeWriteJson(STORAGE_KEYS.COUNT_DRAFT, val), { deep: true })
 
   const formQty = reactive({})
   const formCost = reactive({})
@@ -77,6 +76,7 @@ export function createCountStore({
       }
     }
     countDrafts.value = all
+    safeWriteJson(STORAGE_KEYS.COUNT_DRAFT, all)
   }
 
   function clearDraftForDate(date) {
@@ -84,11 +84,13 @@ export function createCountStore({
     if (all[date]) {
       delete all[date]
       countDrafts.value = all
+      safeWriteJson(STORAGE_KEYS.COUNT_DRAFT, all)
     }
   }
 
   function clearAllDrafts() {
     countDrafts.value = {}
+    safeWriteJson(STORAGE_KEYS.COUNT_DRAFT, {})
   }
 
   function isQtyCached(itemId) {
@@ -182,13 +184,13 @@ export function createCountStore({
   const isSavedDay = computed(() => (db.counts || []).some((c) => c.date === selectedDate.value))
 
   const latestPriorCount = computed(() => {
-    const sorted = [...(db.counts || [])].sort((a, b) => b.date.localeCompare(a.date))
+    const sorted = (db.counts || []).toSorted((a, b) => b.date.localeCompare(a.date))
     return sorted.find((c) => c.date < selectedDate.value) || null
   })
 
   const latestPriorCountDate = computed(() => {
     if (latestPriorCount.value) return latestPriorCount.value.date
-    const sorted = [...(db.counts || [])].sort((a, b) => b.date.localeCompare(a.date))
+    const sorted = (db.counts || []).toSorted((a, b) => b.date.localeCompare(a.date))
     const other = sorted.find((c) => c.date !== selectedDate.value)
     return other ? other.date : ''
   })

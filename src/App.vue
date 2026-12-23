@@ -1,5 +1,5 @@
 <script setup>
-import { defineAsyncComponent, onMounted, ref, watch } from 'vue'
+import { defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useAppStore } from './composables/useAppStore.js'
 import { STORAGE_KEYS } from './utils/constants.js'
 import PinLockScreen from './components/PinLockScreen.vue'
@@ -18,6 +18,7 @@ const ReportTab = defineAsyncComponent(() => import('./components/ReportTab.vue'
 
 const store = useAppStore()
 const reportLoaded = ref(store.activeTab.value === 'report')
+let listenerController = null
 
 watch(
   () => store.activeTab.value,
@@ -26,7 +27,7 @@ watch(
   }
 )
 
-function setupLightDismissFallback() {
+function setupLightDismissFallback(signal) {
   if ('closedBy' in HTMLDialogElement.prototype) return
   const dialogs = document.querySelectorAll('dialog[closedby="any"]')
   const outside = (e, dlg) => {
@@ -35,31 +36,50 @@ function setupLightDismissFallback() {
   }
   dialogs.forEach((dlg) => {
     let pressedOutside = false
-    dlg.addEventListener('pointerdown', (e) => {
-      pressedOutside = dlg.open && outside(e, dlg)
-    })
-    dlg.addEventListener('pointerup', (e) => {
-      if (pressedOutside && dlg.open && outside(e, dlg)) dlg.close()
-      pressedOutside = false
-    })
+    dlg.addEventListener(
+      'pointerdown',
+      (e) => {
+        pressedOutside = dlg.open && outside(e, dlg)
+      },
+      { signal }
+    )
+    dlg.addEventListener(
+      'pointerup',
+      (e) => {
+        if (pressedOutside && dlg.open && outside(e, dlg)) dlg.close()
+        pressedOutside = false
+      },
+      { signal }
+    )
   })
 }
 
 onMounted(async () => {
+  listenerController = new AbortController()
+  const { signal } = listenerController
+
   store.applyTheme()
   if (store.darkMql) {
-    store.darkMql.addEventListener('change', (e) => {
-      store.systemTheme.value = e.matches ? 'dark' : 'light'
-      store.applyTheme()
-    })
+    store.darkMql.addEventListener(
+      'change',
+      (e) => {
+        store.systemTheme.value = e.matches ? 'dark' : 'light'
+        store.applyTheme()
+      },
+      { signal }
+    )
   }
 
-  window.addEventListener('storage', (e) => {
-    if (e.key === STORAGE_KEYS.THEME) {
-      store.themePref.value = store.readStoredTheme()
-      store.applyTheme()
-    }
-  })
+  window.addEventListener(
+    'storage',
+    (e) => {
+      if (e.key === STORAGE_KEYS.THEME) {
+        store.themePref.value = store.readStoredTheme()
+        store.applyTheme()
+      }
+    },
+    { signal }
+  )
 
   document.addEventListener(
     'wheel',
@@ -67,37 +87,57 @@ onMounted(async () => {
       const el = document.activeElement
       if (el && el.tagName === 'INPUT' && el.type === 'number') el.blur()
     },
-    { passive: true }
+    { passive: true, signal }
   )
 
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') store.refreshTodayDate()
-  })
-  window.addEventListener('focus', store.refreshTodayDate)
+  document.addEventListener(
+    'visibilitychange',
+    () => {
+      if (document.visibilityState === 'visible') store.refreshTodayDate()
+    },
+    { signal }
+  )
+  window.addEventListener('focus', store.refreshTodayDate, { signal })
 
-  window.addEventListener('online', () => {
-    store.isOnline.value = true
-  })
-  window.addEventListener('offline', () => {
-    store.isOnline.value = false
-  })
+  window.addEventListener(
+    'online',
+    () => {
+      store.isOnline.value = true
+    },
+    { signal }
+  )
+  window.addEventListener(
+    'offline',
+    () => {
+      store.isOnline.value = false
+    },
+    { signal }
+  )
 
-  setupLightDismissFallback()
+  setupLightDismissFallback(signal)
 
-  window.addEventListener('beforeinstallprompt', (e) => {
-    e.preventDefault()
-    window.__deferredInstallPrompt = e
-    store.deferredInstallPrompt.value = e
-    store.scheduleInstallPopup(400)
-  })
-  window.addEventListener('appinstalled', () => {
-    store.markInstallPromptSeen()
-    store.closeInstallModal()
-    store.deferredInstallPrompt.value = null
-    window.__deferredInstallPrompt = null
-    store.isStandalone.value = true
-    store.showToast('অ্যাপ ইনস্টল হয়েছে!', 'success')
-  })
+  window.addEventListener(
+    'beforeinstallprompt',
+    (e) => {
+      e.preventDefault()
+      window.__deferredInstallPrompt = e
+      store.deferredInstallPrompt.value = e
+      store.scheduleInstallPopup(400)
+    },
+    { signal }
+  )
+  window.addEventListener(
+    'appinstalled',
+    () => {
+      store.markInstallPromptSeen()
+      store.closeInstallModal()
+      store.deferredInstallPrompt.value = null
+      window.__deferredInstallPrompt = null
+      store.isStandalone.value = true
+      store.showToast('অ্যাপ ইনস্টল হয়েছে!', 'success')
+    },
+    { signal }
+  )
 
   if (window.__deferredInstallPrompt) store.scheduleInstallPopup(400)
   else store.scheduleInstallPopup(1200)
@@ -117,6 +157,13 @@ onMounted(async () => {
     } finally {
       store.loadingLive.value = false
     }
+  }
+})
+
+onBeforeUnmount(() => {
+  if (listenerController) {
+    listenerController.abort()
+    listenerController = null
   }
 })
 </script>

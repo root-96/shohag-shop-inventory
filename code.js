@@ -14,6 +14,10 @@ const SHEETS = {
 };
 
 const VALID_PERIODS = { Weekly: true, Monthly: true, Special: true };
+const MAX_PIN_FAILS = 5;
+const PIN_LOCK_SECONDS = 300;
+const PIN_FAIL_KEY = 'ssi_pin_fail_count';
+const PIN_LOCK_KEY = 'ssi_pin_lock_until';
 
 /**
  * Serves the HTML Web App if GAS-hosted. API actions require POST (never PIN in GET URLs).
@@ -263,26 +267,25 @@ function saveCount_(payload) {
   const countsSheet = ss.getSheetByName(SHEETS.COUNTS);
   const catalogSheet = ss.getSheetByName(SHEETS.CATALOG);
 
-  // 1. Index existing Count_Details rows
+  // 1. Index existing Count_Details rows (batch in memory, single write)
   const detLast = findLastDataRow_(detailsSheet, 1);
-  const idRowMap = {};
-  const existingDateItemRows = {};
-  if (detLast >= 2) {
-    const existing = detailsSheet.getRange(2, 1, detLast - 1, 4).getValues();
-    for (let i = 0; i < existing.length; i++) {
-      const entryId = String(existing[i][0] || '').trim();
-      const rowDate = formatDate_(existing[i][1]);
-      const rowItemId = String(existing[i][3] || '').trim();
-      if (entryId) idRowMap[entryId] = i + 2;
-      if (rowDate === date && rowItemId) {
-        existingDateItemRows[rowItemId] = i + 2;
-      }
+  const existing = detLast >= 2 ? detailsSheet.getRange(2, 1, detLast - 1, 8).getValues() : [];
+  const idRowIdx = {};
+  const existingDateItemIdx = {};
+  for (let i = 0; i < existing.length; i++) {
+    const entryId = String(existing[i][0] || '').trim();
+    const rowDate = formatDate_(existing[i][1]);
+    const rowItemId = String(existing[i][3] || '').trim();
+    if (entryId) idRowIdx[entryId] = i;
+    if (rowDate === date && rowItemId) {
+      existingDateItemIdx[rowItemId] = i;
     }
   }
 
   const items = Array.isArray(payload.items) ? payload.items : [];
   const payloadItemMap = {};
   const newDetailRows = [];
+  let existingChanged = false;
 
   for (let i = 0; i < items.length; i++) {
     const it = items[i];
@@ -297,28 +300,37 @@ function saveCount_(payload) {
     const rowValues = [
       entryId,
       date,
-      String(it.category || 'General').trim(),
+      safeText_(String(it.category || 'General').trim() || 'General'),
       itemId,
-      String(it.itemName || '').trim(),
-      String(it.unit || 'pcs').trim(),
+      safeText_(String(it.itemName || '').trim()),
+      safeText_(String(it.unit || 'pcs').trim() || 'pcs'),
       qty,
       unitCost
     ];
 
-    if (idRowMap[entryId]) {
-      detailsSheet.getRange(idRowMap[entryId], 1, 1, 8).setValues([rowValues]);
+    if (idRowIdx[entryId] !== undefined) {
+      existing[idRowIdx[entryId]] = rowValues;
+      existingChanged = true;
     } else if (qty > 0) {
       newDetailRows.push(rowValues);
     }
   }
 
   // Zero out any previously saved items on this date that were omitted in payload
-  const existingIdsForDate = Object.keys(existingDateItemRows);
+  const existingIdsForDate = Object.keys(existingDateItemIdx);
   for (let i = 0; i < existingIdsForDate.length; i++) {
     const id = existingIdsForDate[i];
     if (!payloadItemMap[id]) {
-      detailsSheet.getRange(existingDateItemRows[id], 7).setValue(0);
+      const idx = existingDateItemIdx[id];
+      if (existing[idx][6] !== 0) {
+        existing[idx][6] = 0;
+        existingChanged = true;
+      }
     }
+  }
+
+  if (existingChanged && existing.length > 0) {
+    detailsSheet.getRange(2, 1, existing.length, 8).setValues(existing);
   }
 
   if (newDetailRows.length > 0) {
@@ -328,68 +340,96 @@ function saveCount_(payload) {
       detailsSheet.insertRowsAfter(detailsSheet.getMaxRows(), neededRows - detailsSheet.getMaxRows() + 100);
     }
     detailsSheet.getRange(nextDetRow, 1, newDetailRows.length, 8).setValues(newDetailRows);
-    // Ensure Line_Total formula exists if row > 2000
-    for (let i = 0; i < newDetailRows.length; i++) {
-      const r = nextDetRow + i;
-      if (r > 2000) {
-        detailsSheet.getRange(r, 9).setFormula('=IF(A' + r + '="","",G' + r + '*H' + r + ')');
+    // Ensure Line_Total formula exists if any appended row > 2000
+    if (neededRows > 2000) {
+      const startFormulaRow = Math.max(nextDetRow, 2001);
+      const formulaCount = neededRows - startFormulaRow + 1;
+      const formulas = [];
+      for (let r = startFormulaRow; r <= neededRows; r++) {
+        formulas.push(['=IF(A' + r + '="","",G' + r + '*H' + r + ')']);
       }
+      detailsSheet.getRange(startFormulaRow, 9, formulaCount, 1).setFormulas(formulas);
     }
   }
 
-  // 2. Optionally update Catalog default Unit_Cost if item cost was tweaked during count
+  // 2. Optionally update Catalog default Unit_Cost if item cost was tweaked during count (single column write)
   if (payload.updateCatalogCosts) {
     const catLast = findLastDataRow_(catalogSheet, 1);
     if (catLast >= 2) {
       const catRows = catalogSheet.getRange(2, 1, catLast - 1, 5).getValues();
+      const costCol = [];
+      let costChanged = false;
       for (let i = 0; i < catRows.length; i++) {
         const id = String(catRows[i][0] || '').trim();
-        if (id && payloadItemMap[id]) {
-          const oldCost = num_(catRows[i][4], 0);
-          const newCost = payloadItemMap[id].unitCost;
-          if (newCost !== oldCost) {
-            catalogSheet.getRange(i + 2, 5).setValue(newCost);
-          }
+        const oldCost = num_(catRows[i][4], 0);
+        if (id && payloadItemMap[id] && payloadItemMap[id].unitCost !== oldCost) {
+          costCol.push([payloadItemMap[id].unitCost]);
+          costChanged = true;
+        } else {
+          costCol.push([catRows[i][4]]);
         }
       }
-    }
-  }
-
-  // 3. Upsert Stock_Counts!A,B,G,H,I (leaving formula columns C:F untouched)
-  const cntLast = findLastDataRow_(countsSheet, 1);
-  let targetRow = 0;
-  if (cntLast >= 2) {
-    const existingDates = countsSheet.getRange(2, 1, cntLast - 1, 1).getValues();
-    for (let i = 0; i < existingDates.length; i++) {
-      if (formatDate_(existingDates[i][0]) === date) {
-        targetRow = i + 2;
-        break;
+      if (costChanged) {
+        catalogSheet.getRange(2, 5, catLast - 1, 1).setValues(costCol);
       }
     }
   }
-  if (!targetRow) {
-    targetRow = Math.max(cntLast + 1, 2);
-    if (targetRow > countsSheet.getMaxRows()) {
-      countsSheet.insertRowsAfter(countsSheet.getMaxRows(), 50);
-    }
-    countsSheet.getRange(targetRow, 1).setValue(date);
-    if (targetRow > 200) {
-      countsSheet.getRange(targetRow, 3, 1, 4).setFormulas([[
-        '=IF(A' + targetRow + '="","",COUNTIFS(Count_Details!$B$2:$B,A' + targetRow + ',Count_Details!$G$2:$G,">0"))',
-        '=IF(A' + targetRow + '="","",SUMIFS(Count_Details!$G$2:$G,Count_Details!$B$2:$B,A' + targetRow + '))',
-        '=IF(A' + targetRow + '="","",SUMIFS(Count_Details!$I$2:$I,Count_Details!$B$2:$B,A' + targetRow + '))',
-        '=IF(A' + targetRow + '="","",IF(ROW()=2,0,E' + targetRow + '-E' + (targetRow - 1) + '))'
-      ]]);
+
+  // 3. Upsert Stock_Counts!A,B,G,H,I sorted chronologically ascending by Date (leaving formula columns C:F intact)
+  const nowStr = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm:ss');
+  const cntLast = findLastDataRow_(countsSheet, 1);
+  const entries = [];
+  let foundDate = false;
+  if (cntLast >= 2) {
+    const existingCounts = countsSheet.getRange(2, 1, cntLast - 1, 9).getValues();
+    for (let i = 0; i < existingCounts.length; i++) {
+      const r = existingCounts[i];
+      const rowDate = formatDate_(r[0]);
+      if (!rowDate) continue;
+      if (rowDate === date) {
+        entries.push({
+          date: date,
+          periodType: periodType,
+          lowStockCount: Math.max(0, num_(payload.lowStockCount, 0)),
+          notes: safeText_(payload.notes || ''),
+          updatedAt: nowStr
+        });
+        foundDate = true;
+      } else {
+        entries.push({
+          date: rowDate,
+          periodType: String(r[1] || 'Weekly').trim(),
+          lowStockCount: Math.max(0, num_(r[6], 0)),
+          notes: safeText_(r[7] || ''),
+          updatedAt: formatDateTime_(r[8])
+        });
+      }
     }
   }
+  if (!foundDate) {
+    entries.push({
+      date: date,
+      periodType: periodType,
+      lowStockCount: Math.max(0, num_(payload.lowStockCount, 0)),
+      notes: safeText_(payload.notes || ''),
+      updatedAt: nowStr
+    });
+  }
+  entries.sort(function (a, b) { return a.date.localeCompare(b.date); });
 
-  const nowStr = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm:ss');
-  countsSheet.getRange(targetRow, 2).setValue(periodType);
-  countsSheet.getRange(targetRow, 7, 1, 3).setValues([[
-    Math.max(0, num_(payload.lowStockCount, 0)),
-    String(payload.notes || ''),
-    nowStr
-  ]]);
+  const neededCountRows = entries.length + 1;
+  if (neededCountRows > countsSheet.getMaxRows()) {
+    countsSheet.insertRowsAfter(countsSheet.getMaxRows(), neededCountRows - countsSheet.getMaxRows() + 50);
+  }
+  if (entries.length > 0) {
+    const abRows = entries.map(function (en) { return [en.date, en.periodType]; });
+    const ghiRows = entries.map(function (en) { return [en.lowStockCount, en.notes, en.updatedAt]; });
+    countsSheet.getRange(2, 1, entries.length, 2).setValues(abRows);
+    countsSheet.getRange(2, 7, entries.length, 3).setValues(ghiRows);
+  }
+  if (neededCountRows > 200) {
+    ensureStockCountFormulas_(countsSheet, neededCountRows);
+  }
 
   SpreadsheetApp.flush();
   return getBootstrapData_();
@@ -405,25 +445,66 @@ function deleteCount_(payload) {
   const countsSheet = ss.getSheetByName(SHEETS.COUNTS);
   const detailsSheet = ss.getSheetByName(SHEETS.DETAILS);
 
-  // Delete matching Stock_Counts row(s) bottom-to-top
+  // Compact Stock_Counts without deleteRow() and refresh C:F formulas to prevent #REF!
   const cntLast = findLastDataRow_(countsSheet, 1);
   if (cntLast >= 2) {
-    const dates = countsSheet.getRange(2, 1, cntLast - 1, 1).getValues();
-    for (let i = dates.length - 1; i >= 0; i--) {
-      if (formatDate_(dates[i][0]) === date) {
-        countsSheet.deleteRow(i + 2);
-      }
+    const rows = countsSheet.getRange(2, 1, cntLast - 1, 9).getValues();
+    const surviving = [];
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
+      const rowDate = formatDate_(r[0]);
+      if (!rowDate || rowDate === date) continue;
+      surviving.push({
+        date: rowDate,
+        periodType: String(r[1] || 'Weekly').trim(),
+        lowStockCount: Math.max(0, num_(r[6], 0)),
+        notes: safeText_(r[7] || ''),
+        updatedAt: formatDateTime_(r[8])
+      });
     }
+    surviving.sort(function (a, b) { return a.date.localeCompare(b.date); });
+    if (surviving.length > 0) {
+      countsSheet.getRange(2, 1, surviving.length, 2).setValues(
+        surviving.map(function (en) { return [en.date, en.periodType]; })
+      );
+      countsSheet.getRange(2, 7, surviving.length, 3).setValues(
+        surviving.map(function (en) { return [en.lowStockCount, en.notes, en.updatedAt]; })
+      );
+    }
+    const clearStart = surviving.length + 2;
+    if (cntLast >= clearStart) {
+      countsSheet.getRange(clearStart, 1, cntLast - clearStart + 1, 2).clearContent();
+      countsSheet.getRange(clearStart, 7, cntLast - clearStart + 1, 3).clearContent();
+    }
+    ensureStockCountFormulas_(countsSheet, Math.max(200, cntLast));
   }
 
-  // Delete matching Count_Details rows bottom-to-top
+  // Compact Count_Details A:H without deleteRow() so I2:I2000 formulas remain intact
   const detLast = findLastDataRow_(detailsSheet, 1);
   if (detLast >= 2) {
-    const detDates = detailsSheet.getRange(2, 2, detLast - 1, 1).getValues();
-    for (let i = detDates.length - 1; i >= 0; i--) {
-      if (formatDate_(detDates[i][0]) === date) {
-        detailsSheet.deleteRow(i + 2);
-      }
+    const detRows = detailsSheet.getRange(2, 1, detLast - 1, 8).getValues();
+    const survivingDet = [];
+    for (let i = 0; i < detRows.length; i++) {
+      const r = detRows[i];
+      if (!r[0]) continue;
+      if (formatDate_(r[1]) === date) continue;
+      survivingDet.push([
+        r[0],
+        formatDate_(r[1]) || r[1],
+        safeText_(r[2]),
+        r[3],
+        safeText_(r[4]),
+        safeText_(r[5]),
+        r[6],
+        r[7]
+      ]);
+    }
+    if (survivingDet.length > 0) {
+      detailsSheet.getRange(2, 1, survivingDet.length, 8).setValues(survivingDet);
+    }
+    const detClearStart = survivingDet.length + 2;
+    if (detLast >= detClearStart) {
+      detailsSheet.getRange(detClearStart, 1, detLast - detClearStart + 1, 8).clearContent();
     }
   }
 
@@ -456,14 +537,14 @@ function quickAddItem_(payload) {
 
   catalogSheet.getRange(targetRow, 1, 1, 9).setValues([[
     itemId,
-    category,
-    itemName,
-    String(payload.unit || 'pcs').trim() || 'pcs',
+    safeText_(category),
+    safeText_(itemName),
+    safeText_(String(payload.unit || 'pcs').trim() || 'pcs'),
     Math.max(0, num_(payload.unitCost, 0)),
     Math.max(0, num_(payload.minQty, 0)),
     payload.active !== false,
     maxSort + 1,
-    String(payload.note || '')
+    safeText_(String(payload.note || ''))
   ]]);
 
   ensureCategoryExists_(catalogSheet, category);
@@ -503,43 +584,42 @@ function saveCatalog_(payload) {
     sheet.getRange(targetCfgRow, 11, 1, 2).setValues([['App_PIN', pinStr]]);
   }
 
-  // Delete removed items bottom-to-top
-  if (deletedIds.length > 0) {
+  // Compact Catalog!A2:I in memory — NEVER call sheet.deleteRow() because K:L and N share rows
+  if (items.length > 0 || deletedIds.length > 0) {
     const delSet = {};
     for (let i = 0; i < deletedIds.length; i++) {
       const id = String(deletedIds[i] || '').trim();
       if (id) delSet[id] = true;
     }
-    const lastBeforeDel = findLastDataRow_(sheet, 1);
-    if (lastBeforeDel >= 2) {
-      const ids = sheet.getRange(2, 1, lastBeforeDel - 1, 1).getValues();
-      for (let i = ids.length - 1; i >= 0; i--) {
-        const id = String(ids[i][0] || '').trim();
-        if (id && delSet[id]) {
-          sheet.deleteRow(i + 2);
-        }
-      }
-    }
-  }
 
-  // Upsert items
-  if (items.length > 0) {
-    const lastRow = findLastDataRow_(sheet, 1);
-    const idRowMap = {};
-    let maxSort = 0;
+    const oldLastRow = findLastDataRow_(sheet, 1);
+    const existingRows = oldLastRow >= 2 ? sheet.getRange(2, 1, oldLastRow - 1, 9).getValues() : [];
+    const compactedRows = [];
+    const idIndexMap = {};
     let maxNum = 0;
-    if (lastRow >= 2) {
-      const existing = sheet.getRange(2, 1, lastRow - 1, 8).getValues();
-      for (let i = 0; i < existing.length; i++) {
-        const id = String(existing[i][0] || '').trim();
-        if (id) idRowMap[id] = i + 2;
-        const m = id.match(/ITM-(\d+)/i);
-        if (m) maxNum = Math.max(maxNum, parseInt(m[1], 10));
-        maxSort = Math.max(maxSort, num_(existing[i][7], 0));
-      }
+    let maxSort = 0;
+
+    for (let i = 0; i < existingRows.length; i++) {
+      const r = existingRows[i];
+      const id = String(r[0] || '').trim();
+      if (!id || delSet[id]) continue;
+      const m = id.match(/ITM-(\d+)/i);
+      if (m) maxNum = Math.max(maxNum, parseInt(m[1], 10));
+      maxSort = Math.max(maxSort, num_(r[7], 0));
+      idIndexMap[id] = compactedRows.length;
+      compactedRows.push([
+        id,
+        safeText_(r[1]),
+        safeText_(r[2]),
+        safeText_(r[3]),
+        num_(r[4], 0),
+        num_(r[5], 0),
+        r[6] === true || String(r[6]).toUpperCase() === 'TRUE',
+        num_(r[7], compactedRows.length + 1),
+        safeText_(r[8])
+      ]);
     }
 
-    const newRows = [];
     for (let i = 0; i < items.length; i++) {
       const it = items[i];
       let itemId = String(it.itemId || '').trim();
@@ -547,27 +627,33 @@ function saveCatalog_(payload) {
         maxNum += 1;
         itemId = 'ITM-' + String(maxNum).padStart(3, '0');
       }
-      const category = String(it.category || 'General').trim() || 'General';
-      const itemName = String(it.itemName || itemId).trim();
-      const unit = String(it.unit || 'pcs').trim() || 'pcs';
+      const category = safeText_(String(it.category || 'General').trim() || 'General');
+      const itemName = safeText_(String(it.itemName || itemId).trim());
+      const unit = safeText_(String(it.unit || 'pcs').trim() || 'pcs');
       const unitCost = Math.max(0, num_(it.unitCost, 0));
       const minQty = Math.max(0, num_(it.minQty, 0));
       const active = Boolean(it.active);
-      const sortOrder = num_(it.sortOrder, i + 1);
-      const note = String(it.note || '');
+      const note = safeText_(String(it.note || ''));
 
-      if (idRowMap[itemId]) {
-        const row = idRowMap[itemId];
-        sheet.getRange(row, 2, 1, 8).setValues([[category, itemName, unit, unitCost, minQty, active, sortOrder, note]]);
+      if (idIndexMap[itemId] !== undefined) {
+        const idx = idIndexMap[itemId];
+        compactedRows[idx] = [itemId, category, itemName, unit, unitCost, minQty, active, num_(it.sortOrder, idx + 1), note];
       } else {
         maxSort += 1;
-        newRows.push([itemId, category, itemName, unit, unitCost, minQty, active, num_(it.sortOrder, maxSort), note]);
+        idIndexMap[itemId] = compactedRows.length;
+        compactedRows.push([itemId, category, itemName, unit, unitCost, minQty, active, num_(it.sortOrder, maxSort), note]);
       }
     }
 
-    if (newRows.length > 0) {
-      const insertRow = Math.max(lastRow + 1, 2);
-      sheet.getRange(insertRow, 1, newRows.length, 9).setValues(newRows);
+    const neededRows = compactedRows.length + 1;
+    if (neededRows > sheet.getMaxRows()) {
+      sheet.insertRowsAfter(sheet.getMaxRows(), neededRows - sheet.getMaxRows() + 50);
+    }
+    if (compactedRows.length > 0) {
+      sheet.getRange(2, 1, compactedRows.length, 9).setValues(compactedRows);
+    }
+    if (oldLastRow > neededRows) {
+      sheet.getRange(neededRows + 1, 1, oldLastRow - neededRows, 9).clearContent();
     }
   }
 
@@ -580,14 +666,14 @@ function saveCatalog_(payload) {
       const c = String(provided[i] || '').trim();
       if (c && !seen[c]) {
         seen[c] = true;
-        finalCats.push([c]);
+        finalCats.push([safeText_(c)]);
       }
     }
     for (let i = 0; i < items.length; i++) {
       const c = String(items[i].category || '').trim();
       if (c && !seen[c]) {
         seen[c] = true;
-        finalCats.push([c]);
+        finalCats.push([safeText_(c)]);
       }
     }
     const oldCatLast = findLastDataRow_(sheet, 14);
@@ -605,6 +691,28 @@ function saveCatalog_(payload) {
 
 /* ---------- Helpers ---------- */
 
+function safeText_(val) {
+  const s = val == null ? '' : String(val);
+  return /^[=+\-@\t\r]/.test(s) ? "'" + s : s;
+}
+
+function ensureStockCountFormulas_(countsSheet, upToRow) {
+  const endRow = Math.max(2, upToRow);
+  if (endRow > countsSheet.getMaxRows()) {
+    countsSheet.insertRowsAfter(countsSheet.getMaxRows(), endRow - countsSheet.getMaxRows() + 50);
+  }
+  const formulas = [];
+  for (let r = 2; r <= endRow; r++) {
+    formulas.push([
+      '=IF(A' + r + '="","",COUNTIFS(Count_Details!$B$2:$B,A' + r + ',Count_Details!$G$2:$G,">0"))',
+      '=IF(A' + r + '="","",SUMIFS(Count_Details!$G$2:$G,Count_Details!$B$2:$B,A' + r + '))',
+      '=IF(A' + r + '="","",SUMIFS(Count_Details!$I$2:$I,Count_Details!$B$2:$B,A' + r + '))',
+      '=IF(A' + r + '="","",IF(ROW()=2,0,E' + r + '-E' + (r - 1) + '))'
+    ]);
+  }
+  countsSheet.getRange(2, 3, formulas.length, 4).setFormulas(formulas);
+}
+
 function ensureCategoryExists_(catalogSheet, category) {
   const catName = String(category || '').trim();
   if (!catName) return;
@@ -615,7 +723,7 @@ function ensureCategoryExists_(catalogSheet, category) {
       if (String(existing[i][0] || '').trim() === catName) return;
     }
   }
-  catalogSheet.getRange(Math.max(catColLast + 1, 2), 14).setValue(catName);
+  catalogSheet.getRange(Math.max(catColLast + 1, 2), 14).setValue(safeText_(catName));
 }
 
 function getSS_() {
@@ -683,17 +791,52 @@ function getSheetPins_() {
 }
 
 function checkPin_(providedPin) {
+  let cache = null;
+  try {
+    cache = CacheService.getScriptCache();
+    const lockUntil = Number(cache.get(PIN_LOCK_KEY) || 0);
+    if (lockUntil && Date.now() < lockUntil) {
+      throw new Error('অনেকবার ভুল পিন দেওয়া হয়েছে। ৫ মিনিট পর আবার চেষ্টা করুন।');
+    }
+  } catch (err) {
+    if (err && err.message && err.message.indexOf('অনেকবার ভুল পিন') !== -1) throw err;
+    cache = null;
+  }
+
   const pins = getSheetPins_();
   const pinStr = String(providedPin || '').trim();
+  const clearPinFails = function () {
+    if (!cache) return;
+    try {
+      cache.removeAll([PIN_FAIL_KEY, PIN_LOCK_KEY]);
+    } catch (e) {}
+  };
+
   if (!pins.appPin && !pins.masterPin) {
+    clearPinFails();
     return { pinType: 'none', unlockDays: 1 };
   }
   if (pins.masterPin && pinStr === pins.masterPin) {
+    clearPinFails();
     return { pinType: 'master', unlockDays: 30 };
   }
   if (pins.appPin && pinStr === pins.appPin) {
+    clearPinFails();
     return { pinType: 'daily', unlockDays: 1 };
   }
+
+  if (cache) {
+    try {
+      const fails = Number(cache.get(PIN_FAIL_KEY) || 0) + 1;
+      if (fails >= MAX_PIN_FAILS) {
+        cache.put(PIN_LOCK_KEY, String(Date.now() + PIN_LOCK_SECONDS * 1000), PIN_LOCK_SECONDS);
+        cache.remove(PIN_FAIL_KEY);
+      } else {
+        cache.put(PIN_FAIL_KEY, String(fails), PIN_LOCK_SECONDS);
+      }
+    } catch (e) {}
+  }
+
   throw new Error('Invalid PIN. Please enter the correct PIN.');
 }
 

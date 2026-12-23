@@ -181,7 +181,7 @@ describe('Client hygiene & branding', () => {
   it('contains no internal secondary PIN terminology in client files or docs', () => {
     const forbidden = /\b(master_pin|master\s+pin|admin\s+pin|pin_tier|pintier|9999)\b/i
     const rootDir = path.resolve(import.meta.dirname, '..')
-    const filesToCheck = ['index.html', 'README.md', 'public/manifest.webmanifest']
+    const filesToCheck = ['index.html', 'README.md', 'CHANGELOG.md', 'public/manifest.webmanifest']
     const walk = (dir) => {
       for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
         const full = path.join(dir, entry.name)

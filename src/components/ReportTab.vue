@@ -31,7 +31,7 @@ let trendChart = null
 function renderTrendChart() {
   const el = trendCanvas.value
   if (!el) return
-  const rows = [...store.sortedCountsDesc.value].reverse()
+  const rows = store.sortedCountsDesc.value.toReversed()
   if (rows.length === 0) {
     if (trendChart) {
       trendChart.destroy()
@@ -176,7 +176,7 @@ onBeforeUnmount(() => {
               <span class="fw-semibold">{{ row.category }} <span class="text-secondary fw-normal num">({{ row.items }} items · {{ row.units }} units)</span></span>
               <span class="num fw-bold">{{ store.fmtMoney(row.invested) }} <span class="text-secondary fw-normal">({{ row.pct }}%)</span></span>
             </div>
-            <div class="cat-bar-track" role="progressbar" :aria-valuenow="row.pct" aria-valuemin="0" aria-valuemax="100">
+            <div class="cat-bar-track" role="progressbar" :aria-label="row.category + ' investment share'" :aria-valuenow="row.pct" aria-valuemin="0" aria-valuemax="100">
               <div class="cat-bar-fill" :style="{ width: row.pct + '%' }"></div>
             </div>
           </div>
@@ -264,7 +264,7 @@ onBeforeUnmount(() => {
               </td>
               <td data-label="নোট" class="text-secondary">{{ row.notes || '—' }}</td>
               <td class="text-end">
-                <button type="button" class="btn btn-sm btn-link text-danger p-0" @click="store.deleteCount(row.date)" aria-label="Delete stocktake">
+                <button type="button" class="btn btn-sm btn-link text-danger p-0 icon-action-btn" @click="store.deleteCount(row.date)" :aria-label="'Delete stocktake for ' + store.fmtDate(row.date)">
                   <i class="bi bi-trash" aria-hidden="true"></i>
                 </button>
               </td>

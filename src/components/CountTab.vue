@@ -96,16 +96,16 @@ const store = useAppStore()
           </div>
           <div class="col-12 col-md-7">
             <div class="d-flex flex-wrap gap-1 justify-content-md-end">
-              <button type="button" class="btn btn-sm" :class="store.countViewFilter.value === 'all' ? 'btn-primary' : 'btn-outline-secondary'" @click="store.countViewFilter.value = 'all'">
+              <button type="button" class="btn btn-sm" :class="store.countViewFilter.value === 'all' ? 'btn-primary' : 'btn-outline-secondary'" :aria-pressed="store.countViewFilter.value === 'all'" @click="store.countViewFilter.value = 'all'">
                 সব ({{ store.activeCatalog.value.length }})
               </button>
-              <button type="button" class="btn btn-sm" :class="store.countViewFilter.value === 'stocked' ? 'btn-primary' : 'btn-outline-secondary'" @click="store.countViewFilter.value = 'stocked'">
+              <button type="button" class="btn btn-sm" :class="store.countViewFilter.value === 'stocked' ? 'btn-primary' : 'btn-outline-secondary'" :aria-pressed="store.countViewFilter.value === 'stocked'" @click="store.countViewFilter.value = 'stocked'">
                 স্টক &gt; 0 ({{ store.liveItemsCounted.value }})
               </button>
-              <button type="button" class="btn btn-sm" :class="store.countViewFilter.value === 'low' ? 'btn-danger' : 'btn-outline-secondary'" @click="store.countViewFilter.value = 'low'">
+              <button type="button" class="btn btn-sm" :class="store.countViewFilter.value === 'low' ? 'btn-danger' : 'btn-outline-secondary'" :aria-pressed="store.countViewFilter.value === 'low'" @click="store.countViewFilter.value = 'low'">
                 লো-স্টক ({{ store.liveLowStockCount.value }})
               </button>
-              <button v-if="store.cachedEditCount.value > 0" type="button" class="btn btn-sm" :class="store.countViewFilter.value === 'cached' ? 'btn-warning' : 'btn-outline-warning'" @click="store.countViewFilter.value = 'cached'">
+              <button v-if="store.cachedEditCount.value > 0" type="button" class="btn btn-sm" :class="store.countViewFilter.value === 'cached' ? 'btn-warning' : 'btn-outline-warning'" :aria-pressed="store.countViewFilter.value === 'cached'" @click="store.countViewFilter.value = 'cached'">
                 ক্যাশড ({{ store.cachedItemEditCount.value }})
               </button>
             </div>
@@ -113,7 +113,7 @@ const store = useAppStore()
         </div>
 
         <div class="cat-scroller mt-2 pt-2 border-top">
-          <button type="button" class="btn btn-sm rounded-pill" :class="store.countCategoryFilter.value === 'ALL' ? 'btn-dark' : 'btn-outline-secondary'" @click="store.countCategoryFilter.value = 'ALL'">
+          <button type="button" class="btn btn-sm rounded-pill" :class="store.countCategoryFilter.value === 'ALL' ? 'btn-dark' : 'btn-outline-secondary'" :aria-pressed="store.countCategoryFilter.value === 'ALL'" @click="store.countCategoryFilter.value = 'ALL'">
             সব ক্যাটাগরি
           </button>
           <button
@@ -122,6 +122,7 @@ const store = useAppStore()
             v-for="cat in store.activeCategories.value"
             :key="cat"
             :class="store.countCategoryFilter.value === cat ? 'btn-dark' : 'btn-outline-secondary'"
+            :aria-pressed="store.countCategoryFilter.value === cat"
             @click="store.countCategoryFilter.value = cat"
           >
             {{ cat }}

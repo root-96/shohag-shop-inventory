@@ -471,6 +471,15 @@ input[type="number"]:focus::placeholder {
   border: 1px solid var(--line);
 }
 
+.icon-action-btn {
+  min-width: 28px;
+  min-height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+}
+
 dialog:modal {
   overscroll-behavior: contain;
 }

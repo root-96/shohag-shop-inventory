@@ -20,6 +20,7 @@ export function createCatalogStore({
   const catalogCatFilter = ref('ALL')
   const catalogActiveOnly = ref(true)
   const deletedCatalogIds = ref([])
+  const catalogDirty = ref(false)
   const newCategoryName = ref('')
   const newItemUseCustomCat = ref(false)
   const newItem = reactive({
@@ -93,8 +94,13 @@ export function createCatalogStore({
     { immediate: true }
   )
 
+  function markCatalogDirty() {
+    catalogDirty.value = true
+  }
+
   function clearDeletedIds() {
     deletedCatalogIds.value = []
+    catalogDirty.value = false
   }
 
   function openQuickAddModal() {
@@ -209,6 +215,7 @@ export function createCatalogStore({
     }
     db.categories.push(name)
     newCategoryName.value = ''
+    catalogDirty.value = true
     persistLocalDb()
     showToast('ক্যাটাগরি যোগ হয়েছে (Sheet-এ সেভ করতে Save Catalog চাপুন)', 'info')
   }
@@ -216,6 +223,7 @@ export function createCatalogStore({
   function removeEmptyCategory(catName) {
     if (countItemsInCat(catName) > 0) return
     db.categories = (db.categories || []).filter((c) => c !== catName)
+    catalogDirty.value = true
     persistLocalDb()
   }
 
@@ -257,11 +265,17 @@ export function createCatalogStore({
     if (!ok) return
     deletedCatalogIds.value.push(it.itemId)
     db.catalog = (db.catalog || []).filter((x) => x.itemId !== it.itemId)
+    catalogDirty.value = true
     persistLocalDb()
     reloadCountForm?.()
   }
 
   async function saveCatalog() {
+    const hasEmptyName = (db.catalog || []).some((it) => !String(it.itemName || '').trim())
+    if (hasEmptyName) {
+      showToast('সব আইটেমের নাম পূরণ করুন', 'warning')
+      return
+    }
     const payload = {
       items: clone(db.catalog),
       categories: clone(allCategories.value),
@@ -272,6 +286,7 @@ export function createCatalogStore({
       try {
         const data = await callBackend('saveCatalog', payload)
         applyServerData(data)
+        catalogDirty.value = false
         showToast('ক্যাটালগ সেভ হয়েছে', 'success')
       } catch (err) {
         showToast(err.message || 'সেভ করা যায়নি', 'error')
@@ -281,6 +296,7 @@ export function createCatalogStore({
       return
     }
     deletedCatalogIds.value = []
+    catalogDirty.value = false
     persistLocalDb()
     reloadCountForm?.()
     showToast('ক্যাটালগ সেভ হয়েছে (Local Demo)', 'success')
@@ -290,6 +306,7 @@ export function createCatalogStore({
     catalogSearch,
     catalogCatFilter,
     catalogActiveOnly,
+    catalogDirty,
     newCategoryName,
     newItemUseCustomCat,
     newItem,
@@ -300,6 +317,7 @@ export function createCatalogStore({
     activeCategories,
     filteredCatalog,
     countItemsInCat,
+    markCatalogDirty,
     clearDeletedIds,
     openQuickAddModal,
     closeQuickAddModal,

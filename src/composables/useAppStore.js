@@ -16,6 +16,10 @@ import { createUiStore } from './useUi.js'
 
 let storeInstance = null
 
+export function resetAppStore() {
+  storeInstance = null
+}
+
 export function useAppStore() {
   if (storeInstance) return storeInstance
 

@@ -2,6 +2,25 @@
 
 All notable changes to **বিসমিল্লাহ টেলিকম — স্টক ও ইনভেন্টরি** will be documented in this file.
 
+## [v2.1.0] - 2026-12-24
+### Fixed & Improved
+- **Backend Data Safety & Performance (`code.js`):**
+  - Replaced destructive `deleteRow()` calls in `saveCatalog_()` with in-memory `A:I` compaction so shop configuration and category columns (`K:L`, `N`) are never affected when deleting items.
+  - Replaced `deleteRow()` in `deleteCount_()` with in-memory compaction and refreshed `Stock_Counts!C2:F` formulas to prevent `#REF!` errors.
+  - Added chronological ascending sorting in `saveCount_()` so backdated stocktakes keep `Change_Amount` and `Dashboard` accurate.
+  - Batched `Count_Details`, `Catalog`, and cost-sync writes to single `setValues()` calls per range for faster saves.
+  - Added `safeText_()` spreadsheet formula-injection guard for free-text inputs and `CacheService` PIN failure throttling (5 attempts → 5-minute cooldown).
+- **Frontend Reliability & Performance:**
+  - Added `AbortController` cleanup for all global event listeners in `App.vue` on unmount.
+  - Removed redundant deep watcher on `countDrafts` in `useCount.js` and persisted drafts directly on mutation.
+  - Guaranteed chronological `changeAmount` calculation in `useReport.js` even if source rows are out of order.
+  - Added unsaved indicator (`অসংরক্ষিত`) and empty-item-name validation in `CatalogTab.vue` / `useCatalog.js`.
+- **Modern Web, PWA & Accessibility:**
+  - Adopted ES2023 `.toSorted()` and `.toReversed()` across count and report modules.
+  - Added `:aria-pressed` on filter/category toggle buttons, descriptive `:aria-label` on category progress bars and history delete buttons, and `>= 28px` touch targets on icon action buttons.
+  - Added `<meta name="description">`, removed deprecated `apple-mobile-web-app-capable`, and upgraded `sw.js` to network-first static same-origin app-shell fallback caching (zero API/ledger data cached).
+- **Tests:** Added `tests/composables.test.js` covering drafts, reload persistence, midnight lock rollover, catalog dirty/validation state, and report sorting; extended hygiene check to cover `CHANGELOG.md`.
+
 ## [v2.0.1] - 2026-12-21
 ### Refactored & Fixed
 - **Unified Backend Transport:** Removed duplicate `fetchOrGasVerify()` in `useAuthSync.js` so login/unlock reuses `callBackend()` with proper JSON parse error handling.
