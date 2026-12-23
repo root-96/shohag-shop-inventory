@@ -81,7 +81,7 @@ const store = useAppStore()
       </div>
 
       <div class="p-2 px-3 border-bottom d-flex flex-wrap gap-2 align-items-center">
-        <div class="input-group input-group-sm" style="max-width: 250px;">
+        <div class="input-group input-group-sm catalog-search-box">
           <span class="input-group-text"><i class="bi bi-search" aria-hidden="true"></i></span>
           <label for="catalog-search" class="visually-hidden">Search catalog</label>
           <input id="catalog-search" type="search" class="form-control" v-model.trim="store.catalogSearch.value" placeholder="খুঁজুন…">
@@ -100,12 +100,12 @@ const store = useAppStore()
           <div class="col-12 col-md-3">
             <input type="text" class="form-control form-control-sm fw-semibold" :class="{ 'input-dirty': store.isCatalogFieldDirty(it, 'itemName') }" v-model.trim="it.itemName" @input="store.markCatalogDirty" :aria-label="'Item name for ' + (it.itemName || it.itemId)">
           </div>
-          <div class="col-6 col-md-2">
+          <div class="col-7 col-md-2">
             <select class="form-select form-select-sm" :class="{ 'input-dirty': store.isCatalogFieldDirty(it, 'category') }" v-model="it.category" @change="store.markCatalogDirty" :aria-label="'Category for ' + (it.itemName || it.itemId)">
               <option v-for="c in store.allCategories.value" :key="c" :value="c">{{ c }}</option>
             </select>
           </div>
-          <div class="col-6 col-md-1">
+          <div class="col-5 col-md-1">
             <select class="form-select form-select-sm" :class="{ 'input-dirty': store.isCatalogFieldDirty(it, 'unit') }" v-model="it.unit" @change="store.markCatalogDirty" :aria-label="'Unit for ' + (it.itemName || it.itemId)">
               <option v-for="u in store.unitOptions" :key="u" :value="u">{{ u }}</option>
             </select>

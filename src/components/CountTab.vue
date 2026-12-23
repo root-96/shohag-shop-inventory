@@ -174,22 +174,24 @@ const store = useAppStore()
               <button type="button" class="btn btn-outline-secondary px-2 qty-stepper-btn" @click="store.stepQty(it.itemId, 1)" :aria-label="'Increase ' + it.itemName">+</button>
             </div>
 
-            <span class="small text-secondary">×</span>
+            <div class="cost-wrap">
+              <span class="small text-secondary" aria-hidden="true">×</span>
 
-            <div class="input-group input-group-sm flex-nowrap" style="width: auto;">
-              <span class="input-group-text px-2">{{ store.currency.value }}</span>
-              <input
-                type="number"
-                min="0"
-                step="any"
-                inputmode="decimal"
-                class="form-control cost-input num"
-                :class="{ 'input-cached': store.isCostCached(it.itemId), 'input-zero': store.isZeroValue(store.formCost[it.itemId]) }"
-                :aria-label="it.itemName + ' buying cost'"
-                :value="store.formCost[it.itemId]"
-                @input="store.onCostInput(it.itemId, $event.target.value)"
-                placeholder="0"
-              >
+              <div class="input-group input-group-sm flex-nowrap" style="width: auto;">
+                <span class="input-group-text px-2">{{ store.currency.value }}</span>
+                <input
+                  type="number"
+                  min="0"
+                  step="any"
+                  inputmode="decimal"
+                  class="form-control cost-input num"
+                  :class="{ 'input-cached': store.isCostCached(it.itemId), 'input-zero': store.isZeroValue(store.formCost[it.itemId]) }"
+                  :aria-label="it.itemName + ' buying cost'"
+                  :value="store.formCost[it.itemId]"
+                  @input="store.onCostInput(it.itemId, $event.target.value)"
+                  placeholder="0"
+                >
+              </div>
             </div>
 
             <span class="line-total-chip num" :class="store.lineTotal(it.itemId) > 0 ? 'text-primary' : 'text-secondary'">
@@ -211,7 +213,7 @@ const store = useAppStore()
             class="form-control"
             :class="{ 'input-cached': store.isNotesCached.value }"
             v-model.trim="store.formNotes.value"
-            placeholder="যেমন: নতুন চার্জার মাল উঠেছে বা সপ্তাহের হিসাব"
+            placeholder="যেমন: নতুন চার্জার উঠেছে…"
             enterkeyhint="done"
           >
         </div>

@@ -2,6 +2,13 @@
 
 All notable changes to **বিসমিল্লাহ টেলিকম — স্টক ও ইনভেন্টরি** will be documented in this file.
 
+## [v2.1.4] - 2026-12-24
+### Fixed (Mobile Layout & Visual Polish)
+- **Count Tab Item Rows:** Kept the `×` multiplier grouped with the buying cost input (`.cost-wrap`) so it never orphans at the end of row 1 on mobile.
+- **Hidden Horizontal Scrollbars:** Hid thick native horizontal scrollbar tracks on `.tab-scroller` and `.cat-scroller` while preserving touch scrolling, and tightened mobile tab pill padding so all 3 tabs fit better at `390px`.
+- **Dark-Mode Contrast:** Boosted `.btn-outline-primary`, `.btn-link`, and `.bi-wifi.text-success` contrast in `[data-bs-theme="dark"]`.
+- **Report & Catalog Mobile Wrapping:** Kept `N টি গণনা` and category breakdown amounts single-line (`text-nowrap`), aligned low-stock badges consistently, added `data-label="অ্যাকশন"` to History mobile card action rows, made the Catalog search bar full-width on narrow screens, widened Catalog category `<select>` to `col-7` on mobile, and shortened the Notes placeholder to avoid truncation.
+
 ## [v2.1.3] - 2026-12-24
 ### Improved (Android Mobile UI/UX & Accessibility)
 - **Touch Targets & Tap Response:** Added `touch-action: manipulation` on interactive controls and `@media (pointer: coarse)` hit-area sizing (40×40px quantity steppers, expanded `::after` hit areas on `.icon-action-btn`, taller header/category pill controls).

@@ -141,7 +141,7 @@ onBeforeUnmount(() => {
     <div class="ledger-card mb-3" v-if="store.sortedCountsDesc.value.length > 0">
       <div class="ledger-card-head d-flex justify-content-between align-items-center gap-2">
         <h2 class="h6 mb-0"><i class="bi bi-graph-up-arrow me-2 text-primary" aria-hidden="true"></i>ইনভেস্টমেন্ট ট্রেন্ড (Stock Investment Trend)</h2>
-        <span class="small text-secondary num">{{ store.sortedCountsDesc.value.length }} টি গণনা</span>
+        <span class="small text-secondary num text-nowrap flex-shrink-0">{{ store.sortedCountsDesc.value.length }} টি গণনা</span>
       </div>
       <div class="p-3">
         <div class="chart-box">
@@ -173,8 +173,8 @@ onBeforeUnmount(() => {
         <div v-else class="d-flex flex-column gap-3">
           <div v-for="row in store.categoryBreakdown.value" :key="row.category">
             <div class="d-flex justify-content-between align-items-baseline small mb-1 gap-2">
-              <span class="fw-semibold">{{ row.category }} <span class="text-secondary fw-normal num">({{ row.items }} items · {{ row.units }} units)</span></span>
-              <span class="num fw-bold">{{ store.fmtMoney(row.invested) }} <span class="text-secondary fw-normal">({{ row.pct }}%)</span></span>
+              <span class="fw-semibold min-w-0">{{ row.category }} <span class="text-secondary fw-normal num">({{ row.items }} items · {{ row.units }} units)</span></span>
+              <span class="num fw-bold text-nowrap flex-shrink-0">{{ store.fmtMoney(row.invested) }} <span class="text-secondary fw-normal">({{ row.pct }}%)</span></span>
             </div>
             <div class="cat-bar-track" role="progressbar" :aria-label="row.category + ' investment share'" :aria-valuenow="row.pct" aria-valuemin="0" aria-valuemax="100">
               <div class="cat-bar-fill" :style="{ width: row.pct + '%' }"></div>
@@ -191,14 +191,14 @@ onBeforeUnmount(() => {
         <button type="button" class="btn btn-sm btn-outline-primary" @click="store.jumpToLowStock">গণনায় দেখুন</button>
       </div>
       <div class="p-2 px-3">
-        <div class="d-flex justify-content-between align-items-center py-2 border-bottom small" v-for="it in store.latestLowStockItems.value" :key="it.itemId">
-          <div>
+        <div class="d-flex justify-content-between align-items-center gap-2 py-2 border-bottom small" v-for="it in store.latestLowStockItems.value" :key="it.itemId">
+          <div class="min-w-0">
             <span class="fw-semibold">{{ it.itemName }}</span>
             <span class="text-secondary ms-1">({{ it.category }})</span>
           </div>
-          <div class="num">
-            <span class="badge badge-low-stock">আছে: {{ it.qty }} {{ it.unit }}</span>
-            <span class="text-secondary ms-2">Min: {{ it.minQty }}</span>
+          <div class="num d-inline-flex flex-wrap justify-content-end align-items-center gap-1 flex-shrink-0">
+            <span class="badge badge-low-stock text-nowrap">আছে: {{ it.qty }} {{ it.unit }}</span>
+            <span class="text-secondary text-nowrap">Min: {{ it.minQty }}</span>
           </div>
         </div>
       </div>
@@ -263,7 +263,7 @@ onBeforeUnmount(() => {
                 <span v-else class="text-secondary">0</span>
               </td>
               <td data-label="নোট" class="text-secondary">{{ row.notes || '—' }}</td>
-              <td class="text-end">
+              <td data-label="অ্যাকশন" class="text-end">
                 <button type="button" class="btn btn-sm btn-link text-danger p-0 icon-action-btn" @click="store.deleteCount(row.date)" :aria-label="'Delete stocktake for ' + store.fmtDate(row.date)">
                   <i class="bi bi-trash" aria-hidden="true"></i>
                 </button>

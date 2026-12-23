@@ -168,6 +168,26 @@
   color: var(--ink);
 }
 
+/* Improved contrast for blue outline buttons, links & online indicator on dark surfaces */
+[data-bs-theme="dark"] .btn-outline-primary {
+  --bs-btn-color: var(--accent);
+  --bs-btn-border-color: color-mix(in srgb, var(--accent) 65%, transparent);
+  --bs-btn-hover-color: #0B1120;
+  --bs-btn-hover-bg: var(--accent);
+  --bs-btn-hover-border-color: var(--accent);
+  --bs-btn-active-color: #0B1120;
+  --bs-btn-active-bg: var(--accent);
+  --bs-btn-active-border-color: var(--accent);
+}
+
+[data-bs-theme="dark"] .btn-link:not(.text-danger) {
+  color: var(--accent);
+}
+
+[data-bs-theme="dark"] .bi-wifi.text-success {
+  color: var(--profit) !important;
+}
+
 /* Unsaved local cached-input / dirty-input highlight (overrides light & dark Bootstrap defaults) */
 .form-control.input-cached,
 .form-select.input-cached,
@@ -431,17 +451,33 @@ input[type="number"]:focus::placeholder {
   color: transparent;
 }
 
-/* Category filter pill bar */
-.cat-scroller {
+/* Category filter pill bar & horizontal tab scroller (clean touch scroll, no thick scrollbar) */
+.cat-scroller,
+.tab-scroller {
   display: flex;
   gap: 0.35rem;
   overflow-x: auto;
-  padding-bottom: 0.2rem;
-  scrollbar-width: thin;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.cat-scroller::-webkit-scrollbar,
+.tab-scroller::-webkit-scrollbar {
+  display: none;
 }
 
 .cat-scroller .btn {
   flex: none;
+}
+
+.catalog-search-box {
+  width: 100%;
+}
+
+@media (min-width: 576px) {
+  .catalog-search-box {
+    max-width: 260px;
+  }
 }
 
 /* Category breakdown investment bars */
@@ -693,11 +729,22 @@ dialog::backdrop {
   }
 }
 
+.cost-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: nowrap;
+}
+
 @media (max-width: 576px) {
   .valuation-value { font-size: 0.96rem; }
   .item-controls {
     width: 100%;
     justify-content: space-between;
+  }
+  .nav-pills .nav-link {
+    padding: 0.44rem 0.65rem;
+    font-size: 0.88rem;
   }
   .qty-input { width: 54px; }
   .cost-input { width: 76px; }

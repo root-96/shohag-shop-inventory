@@ -6,7 +6,7 @@ const store = useAppStore()
 
 <template>
   <nav aria-label="Inventory sections" class="mb-3">
-    <ul class="nav nav-pills gap-2 flex-nowrap overflow-auto" role="tablist">
+    <ul class="nav nav-pills gap-1 gap-sm-2 flex-nowrap tab-scroller" role="tablist">
       <li class="nav-item" role="presentation" v-for="(t, idx) in store.tabs" :key="t.id">
         <button
           type="button"
