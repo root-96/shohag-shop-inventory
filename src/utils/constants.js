@@ -3,7 +3,7 @@ export const DEFAULT_API_URL =
 
 export const DEFAULT_SHOP_NAME = 'বিসমিল্লাহ টেলিকম'
 export const DEFAULT_CURRENCY = '৳'
-export const APP_VERSION = 'v2.1.1'
+export const APP_VERSION = 'v2.1.2'
 export const APP_RELEASE_DATE = '24/12/2026'
 
 export const IS_LOCAL_HOST =

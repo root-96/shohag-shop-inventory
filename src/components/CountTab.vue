@@ -50,9 +50,6 @@ const store = useAppStore()
           <button type="button" class="btn btn-sm btn-primary" @click="store.openQuickAddModal">
             <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>নতুন আইটেম
           </button>
-          <button type="button" class="btn btn-sm btn-outline-danger" @click="store.clearAllInputs" :disabled="store.activeCatalog.value.length === 0 && !store.cachedEditCount.value">
-            <i class="bi bi-eraser me-1" aria-hidden="true"></i>সব মুছুন
-          </button>
         </div>
       </div>
     </div>
@@ -63,8 +60,8 @@ const store = useAppStore()
         <i class="bi bi-clock-history me-2" aria-hidden="true"></i>
         <strong>হলুদ/কমলা বক্সগুলো লোকাল ক্যাশ ডাটা</strong> — রিলোড হলেও নিরাপদ, কিন্তু Google Sheet-এ এখনো সেভ হয়নি ({{ store.cachedEditCount.value }} টি পরিবর্তন)।
       </div>
-      <button type="button" class="btn btn-sm btn-warning fw-semibold" :disabled="store.saving.value" @click="store.saveCount">
-        <i class="bi bi-cloud-arrow-up me-1" aria-hidden="true"></i>এখন সেভ করুন
+      <button type="button" class="btn btn-sm btn-danger fw-semibold" :disabled="store.saving.value" @click="store.clearAllInputs">
+        <i class="bi bi-eraser me-1" aria-hidden="true"></i>সব মুছুন
       </button>
     </div>
 

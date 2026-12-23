@@ -2,6 +2,10 @@
 
 All notable changes to **বিসমিল্লাহ টেলিকম — স্টক ও ইনভেন্টরি** will be documented in this file.
 
+## [v2.1.2] - 2026-12-24
+### Changed
+- **Count Tab Cache Banner:** Replaced the `এখন সেভ করুন` button in the local-cache banner with **সব মুছুন** (Clear All inputs & local cache via `clearAllInputs()`), and removed the duplicate `সব মুছুন` button from the top action bar.
+
 ## [v2.1.1] - 2026-12-24
 ### Added & Improved
 - **Shared Suite UI & Input Standards (`AGENTS.md`):**
