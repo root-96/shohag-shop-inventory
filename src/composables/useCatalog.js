@@ -2,6 +2,8 @@ import { computed, reactive, ref, watch } from 'vue'
 import { clone, numVal } from '../utils/format.js'
 import { nextItemId } from '../utils/inventory.js'
 
+const CATALOG_TRACKED_FIELDS = ['itemName', 'category', 'unit', 'unitCost', 'minQty', 'note', 'active']
+
 export function createCatalogStore({
   db,
   isRemoteMode,
@@ -20,7 +22,8 @@ export function createCatalogStore({
   const catalogCatFilter = ref('ALL')
   const catalogActiveOnly = ref(true)
   const deletedCatalogIds = ref([])
-  const catalogDirty = ref(false)
+  const categoriesDirty = ref(false)
+  const catalogBaseline = reactive({})
   const newCategoryName = ref('')
   const newItemUseCustomCat = ref(false)
   const newItem = reactive({
@@ -94,13 +97,47 @@ export function createCatalogStore({
     { immediate: true }
   )
 
+  function syncCatalogBaseline() {
+    categoriesDirty.value = false
+    for (const k of Object.keys(catalogBaseline)) delete catalogBaseline[k]
+    for (const it of db.catalog || []) {
+      catalogBaseline[it.itemId] = {
+        itemName: String(it.itemName || '').trim(),
+        category: String(it.category || '').trim(),
+        unit: String(it.unit || 'pcs'),
+        unitCost: numVal(it.unitCost),
+        minQty: Math.max(0, Math.round(Number(it.minQty) || 0)),
+        note: String(it.note || '').trim(),
+        active: Boolean(it.active)
+      }
+    }
+  }
+  syncCatalogBaseline()
+
+  function isCatalogFieldDirty(item, field) {
+    const base = catalogBaseline[item.itemId]
+    if (!base) return true
+    if (field === 'unitCost') return numVal(item.unitCost) !== base.unitCost
+    if (field === 'minQty') return Math.max(0, Math.round(Number(item.minQty) || 0)) !== base.minQty
+    if (field === 'active') return Boolean(item.active) !== base.active
+    return String(item[field] || '').trim() !== base[field]
+  }
+
+  const catalogDirty = computed(
+    () =>
+      categoriesDirty.value ||
+      deletedCatalogIds.value.length > 0 ||
+      (db.catalog || []).some((it) => CATALOG_TRACKED_FIELDS.some((f) => isCatalogFieldDirty(it, f)))
+  )
+
   function markCatalogDirty() {
-    catalogDirty.value = true
+    // Kept for template/API compatibility; catalogDirty is derived from baseline comparison.
   }
 
   function clearDeletedIds() {
     deletedCatalogIds.value = []
-    catalogDirty.value = false
+    categoriesDirty.value = false
+    syncCatalogBaseline()
   }
 
   function openQuickAddModal() {
@@ -193,6 +230,7 @@ export function createCatalogStore({
       note: qaForm.note
     })
     persistLocalDb()
+    syncCatalogBaseline()
     reloadCountForm?.()
     if (initialQty > 0) onQuickAddQty?.(itemId, String(initialQty))
     closeQuickAddModal()
@@ -215,7 +253,7 @@ export function createCatalogStore({
     }
     db.categories.push(name)
     newCategoryName.value = ''
-    catalogDirty.value = true
+    categoriesDirty.value = true
     persistLocalDb()
     showToast('ক্যাটাগরি যোগ হয়েছে (Sheet-এ সেভ করতে Save Catalog চাপুন)', 'info')
   }
@@ -223,7 +261,7 @@ export function createCatalogStore({
   function removeEmptyCategory(catName) {
     if (countItemsInCat(catName) > 0) return
     db.categories = (db.categories || []).filter((c) => c !== catName)
-    catalogDirty.value = true
+    categoriesDirty.value = true
     persistLocalDb()
   }
 
@@ -265,7 +303,6 @@ export function createCatalogStore({
     if (!ok) return
     deletedCatalogIds.value.push(it.itemId)
     db.catalog = (db.catalog || []).filter((x) => x.itemId !== it.itemId)
-    catalogDirty.value = true
     persistLocalDb()
     reloadCountForm?.()
   }
@@ -286,7 +323,7 @@ export function createCatalogStore({
       try {
         const data = await callBackend('saveCatalog', payload)
         applyServerData(data)
-        catalogDirty.value = false
+        categoriesDirty.value = false
         showToast('ক্যাটালগ সেভ হয়েছে', 'success')
       } catch (err) {
         showToast(err.message || 'সেভ করা যায়নি', 'error')
@@ -296,8 +333,9 @@ export function createCatalogStore({
       return
     }
     deletedCatalogIds.value = []
-    catalogDirty.value = false
+    categoriesDirty.value = false
     persistLocalDb()
+    syncCatalogBaseline()
     reloadCountForm?.()
     showToast('ক্যাটালগ সেভ হয়েছে (Local Demo)', 'success')
   }
@@ -317,6 +355,8 @@ export function createCatalogStore({
     activeCategories,
     filteredCatalog,
     countItemsInCat,
+    syncCatalogBaseline,
+    isCatalogFieldDirty,
     markCatalogDirty,
     clearDeletedIds,
     openQuickAddModal,

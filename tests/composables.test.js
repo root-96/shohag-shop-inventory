@@ -119,4 +119,42 @@ describe('App composables (Local Demo isolation)', () => {
     expect(store.sortedCountsDesc.value.map((c) => c.date)).toEqual(['2026-12-14', '2026-12-07', '2026-11-30'])
     expect(store.sortedCountsDesc.value.map((c) => c.changeAmount)).toEqual([3500, 2000, 0])
   })
+
+  it('tracks per-field catalog dirty state against baseline and clears after saveCatalog', async () => {
+    const store = createLocalDemoStore()
+    const item = store.db.catalog[0]
+    const originalName = item.itemName
+    const originalCost = item.unitCost
+    const originalActive = item.active
+
+    expect(store.isCatalogFieldDirty(item, 'itemName')).toBe(false)
+    expect(store.isCatalogFieldDirty(item, 'unitCost')).toBe(false)
+    expect(store.isCatalogFieldDirty(item, 'active')).toBe(false)
+    expect(store.catalogDirty.value).toBe(false)
+
+    // Single field edit sets catalogDirty and reverting clears it automatically
+    item.itemName = `${originalName} Pro`
+    expect(store.isCatalogFieldDirty(item, 'itemName')).toBe(true)
+    expect(store.catalogDirty.value).toBe(true)
+    item.itemName = originalName
+    expect(store.isCatalogFieldDirty(item, 'itemName')).toBe(false)
+    expect(store.catalogDirty.value).toBe(false)
+
+    item.itemName = `${originalName} Pro`
+    item.unitCost = originalCost + 25
+    item.active = !originalActive
+    expect(store.isCatalogFieldDirty(item, 'itemName')).toBe(true)
+    expect(store.isCatalogFieldDirty(item, 'unitCost')).toBe(true)
+    expect(store.isCatalogFieldDirty(item, 'active')).toBe(true)
+    expect(store.catalogDirty.value).toBe(true)
+
+    item.itemName = originalName
+    expect(store.isCatalogFieldDirty(item, 'itemName')).toBe(false)
+    expect(store.catalogDirty.value).toBe(true)
+
+    await store.saveCatalog()
+    expect(store.isCatalogFieldDirty(item, 'unitCost')).toBe(false)
+    expect(store.isCatalogFieldDirty(item, 'active')).toBe(false)
+    expect(store.catalogDirty.value).toBe(false)
+  })
 })

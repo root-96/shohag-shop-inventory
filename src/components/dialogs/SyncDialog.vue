@@ -22,7 +22,7 @@ const store = useAppStore()
         আপনার Google Apps Script Web App URL দিন, তাহলে সব ইনভেন্টরি ডাটা সরাসরি Google Sheet-এ সেভ হবে।
       </p>
       <label for="gas-url-input" class="form-label small fw-semibold">Apps Script Web App URL (/exec)</label>
-      <input id="gas-url-input" type="url" class="form-control form-control-sm mb-2" v-model.trim="store.draftApiUrl.value" placeholder="https://script.google.com/macros/s/.../exec">
+      <input id="gas-url-input" type="url" class="form-control form-control-sm mb-2" :class="{ 'input-dirty': store.draftApiUrl.value !== store.effectiveApiUrl.value }" v-model.trim="store.draftApiUrl.value" placeholder="https://script.google.com/macros/s/.../exec">
       <div class="d-flex flex-wrap gap-2 mt-3">
         <button type="button" class="btn btn-sm btn-primary" @click="store.connectSheet">Connect &amp; Sync</button>
         <button type="button" class="btn btn-sm btn-outline-primary" @click="store.useDefaultSheet">Default Sheet</button>

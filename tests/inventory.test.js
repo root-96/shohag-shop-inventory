@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
 import { addDaysIso, fmtDate, parseIsoDate } from '../src/utils/date.js'
-import { fmtMoney, fmtSigned, lineTotalCalc, numVal, periodBadgeClass } from '../src/utils/format.js'
+import { fmtMoney, fmtSigned, isZeroValue, lineTotalCalc, numVal, periodBadgeClass } from '../src/utils/format.js'
 import {
   applyDraftOverlay,
   buildCategoryBreakdown,
@@ -48,6 +48,20 @@ describe('Format helpers', () => {
     expect(periodBadgeClass('Monthly')).toBe('text-bg-primary')
     expect(periodBadgeClass('Special')).toBe('text-bg-warning')
     expect(periodBadgeClass('Weekly')).toBe('badge-subtle border')
+  })
+
+  it('detects numeric zero values without flagging empty strings or non-zero numbers', () => {
+    expect(isZeroValue(0)).toBe(true)
+    expect(isZeroValue('0')).toBe(true)
+    expect(isZeroValue('0.00')).toBe(true)
+    expect(isZeroValue('৳ 0')).toBe(true)
+    expect(isZeroValue('')).toBe(false)
+    expect(isZeroValue('   ')).toBe(false)
+    expect(isZeroValue(null)).toBe(false)
+    expect(isZeroValue(undefined)).toBe(false)
+    expect(isZeroValue(5)).toBe(false)
+    expect(isZeroValue('12.5')).toBe(false)
+    expect(isZeroValue('abc')).toBe(false)
   })
 })
 

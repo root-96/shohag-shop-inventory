@@ -10,6 +10,15 @@ export function numVal(v) {
   return Number.isFinite(n) && n > 0 ? n : 0
 }
 
+export function isZeroValue(v) {
+  if (v === '' || v === null || v === undefined) return false
+  if (typeof v === 'number') return v === 0
+  const cleaned = String(v).replace(/[,\s৳]/g, '').trim()
+  if (!cleaned) return false
+  const n = Number(cleaned)
+  return Number.isFinite(n) && n === 0
+}
+
 export function lineTotalCalc(qty, unitCost) {
   return Math.round(numVal(qty) * numVal(unitCost) * 100) / 100
 }

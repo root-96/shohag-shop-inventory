@@ -5,6 +5,7 @@ import { fmtDate, todayIso } from '../utils/date.js'
 import {
   fmtMoney as rawFmtMoney,
   fmtSigned as rawFmtSigned,
+  isZeroValue,
   numVal,
   periodBadgeClass
 } from '../utils/format.js'
@@ -101,6 +102,7 @@ export function useAppStore() {
     openDatePicker,
     fmtMoney,
     fmtSigned,
+    isZeroValue,
     numVal,
     periodBadgeClass,
     ...ui,

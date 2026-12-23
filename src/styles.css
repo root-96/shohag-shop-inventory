@@ -37,6 +37,10 @@
   --cache-ink-light: #78350F;
   --cache-ink-dark: #FDE68A;
 
+  /* Zero-value muted gray input text tokens */
+  --input-zero-ink-light: #6E7781;
+  --input-zero-ink-dark: #8B949E;
+
   /* Low-stock alert tokens */
   --low-bg-light: #FEE2E2;
   --low-bg-dark: #3B1219;
@@ -60,6 +64,10 @@
   --cache-bg: var(--cache-bg-light);
   --cache-border: var(--cache-border-light);
   --cache-ink: var(--cache-ink-light);
+  --dirty-bg: var(--cache-bg);
+  --dirty-border: var(--cache-border);
+  --dirty-ink: var(--cache-ink);
+  --input-zero-ink: var(--input-zero-ink-light);
   --low-bg: var(--low-bg-light);
   --low-ink: var(--low-ink-light);
 
@@ -80,6 +88,7 @@
     --cache-bg: var(--cache-bg-dark);
     --cache-border: var(--cache-border-dark);
     --cache-ink: var(--cache-ink-dark);
+    --input-zero-ink: var(--input-zero-ink-dark);
     --low-bg: var(--low-bg-dark);
     --low-ink: var(--low-ink-dark);
   }
@@ -101,6 +110,7 @@
     --cache-bg: light-dark(var(--cache-bg-light), var(--cache-bg-dark));
     --cache-border: light-dark(var(--cache-border-light), var(--cache-border-dark));
     --cache-ink: light-dark(var(--cache-ink-light), var(--cache-ink-dark));
+    --input-zero-ink: light-dark(var(--input-zero-ink-light), var(--input-zero-ink-dark));
     --low-bg: light-dark(var(--low-bg-light), var(--low-bg-dark));
     --low-ink: light-dark(var(--low-ink-light), var(--low-ink-dark));
   }
@@ -158,25 +168,58 @@
   color: var(--ink);
 }
 
-/* Unsaved local cached-input highlight (overrides light & dark Bootstrap defaults) */
+/* Unsaved local cached-input / dirty-input highlight (overrides light & dark Bootstrap defaults) */
 .form-control.input-cached,
 .form-select.input-cached,
+.form-control.input-dirty,
+.form-select.input-dirty,
+textarea.form-control.input-dirty,
 [data-bs-theme="dark"] .form-control.input-cached,
-[data-bs-theme="dark"] .form-select.input-cached {
-  background-color: var(--cache-bg);
-  border-color: var(--cache-border);
-  color: var(--cache-ink);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--cache-border) 35%, transparent);
+[data-bs-theme="dark"] .form-select.input-cached,
+[data-bs-theme="dark"] .form-control.input-dirty,
+[data-bs-theme="dark"] .form-select.input-dirty,
+[data-bs-theme="dark"] textarea.form-control.input-dirty {
+  background-color: var(--dirty-bg);
+  border-color: var(--dirty-border);
+  color: var(--dirty-ink);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--dirty-border) 35%, transparent);
 }
 
 .form-control.input-cached:focus,
 .form-select.input-cached:focus,
+.form-control.input-dirty:focus,
+.form-select.input-dirty:focus,
+textarea.form-control.input-dirty:focus,
 [data-bs-theme="dark"] .form-control.input-cached:focus,
-[data-bs-theme="dark"] .form-select.input-cached:focus {
-  background-color: var(--cache-bg);
-  border-color: var(--cache-border);
-  color: var(--cache-ink);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--cache-border) 35%, transparent);
+[data-bs-theme="dark"] .form-select.input-cached:focus,
+[data-bs-theme="dark"] .form-control.input-dirty:focus,
+[data-bs-theme="dark"] .form-select.input-dirty:focus,
+[data-bs-theme="dark"] textarea.form-control.input-dirty:focus {
+  background-color: var(--dirty-bg);
+  border-color: var(--dirty-border);
+  color: var(--dirty-ink);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--dirty-border) 35%, transparent);
+}
+
+.form-check-input.input-dirty {
+  border-color: var(--dirty-border);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--dirty-border) 40%, transparent);
+}
+
+/* Zero-value muted gray text (wins over dirty/cached ink while keeping amber background) */
+.form-control.input-zero,
+[data-bs-theme="dark"] .form-control.input-zero,
+.form-control.input-zero:focus,
+[data-bs-theme="dark"] .form-control.input-zero:focus,
+.form-control.input-cached.input-zero,
+.form-control.input-dirty.input-zero,
+[data-bs-theme="dark"] .form-control.input-cached.input-zero,
+[data-bs-theme="dark"] .form-control.input-dirty.input-zero,
+.form-control.input-cached.input-zero:focus,
+.form-control.input-dirty.input-zero:focus,
+[data-bs-theme="dark"] .form-control.input-cached.input-zero:focus,
+[data-bs-theme="dark"] .form-control.input-dirty.input-zero:focus {
+  color: var(--input-zero-ink);
 }
 
 .cached-banner {
@@ -307,14 +350,20 @@ body {
 
 .qty-input {
   width: 62px;
-  text-align: center;
+  text-align: left;
   font-weight: 700;
 }
 
 .cost-input {
   width: 84px;
-  text-align: right;
+  text-align: left;
   font-weight: 600;
+}
+
+input[type="number"],
+input[inputmode="decimal"],
+input[inputmode="numeric"]:not(.pin-input) {
+  text-align: left;
 }
 
 .line-total-chip {

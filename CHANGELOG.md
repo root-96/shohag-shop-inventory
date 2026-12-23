@@ -2,6 +2,15 @@
 
 All notable changes to **বিসমিল্লাহ টেলিকম — স্টক ও ইনভেন্টরি** will be documented in this file.
 
+## [v2.1.1] - 2026-12-24
+### Added & Improved
+- **Shared Suite UI & Input Standards (`AGENTS.md`):**
+  - Left-aligned all numeric inputs (`input[type="number"]`, `input[inputmode="decimal"]`, `input[inputmode="numeric"]:not(.pin-input)`), including `.qty-input` and `.cost-input`, while keeping `.pin-input` centered.
+  - Added `isZeroValue()` helper in `src/utils/format.js` and `.input-zero` (`--input-zero-ink`) styling so numeric `0` values render in muted gray in both light and dark themes, on `:focus`, and when combined with `.input-dirty` or `.input-cached` (empty fields keep placeholder `"0"`).
+  - Added per-field baseline comparison (`catalogBaseline`, `isCatalogFieldDirty`) and `.input-dirty` amber highlighting (aliased to `--cache-*`) across `CountTab`, `CatalogTab`, `QuickAddDialog`, and `SyncDialog`, including `#qa-cat` category selection in Quick Add.
+  - Derived `catalogDirty` reactively from `categoriesDirty`, `deletedCatalogIds`, and per-field baseline diffs so reverting a modified catalog field automatically clears both `.input-dirty` and the `অসংরক্ষিত` badge.
+- **Tests:** Added unit tests for `isZeroValue()` in `tests/inventory.test.js` and per-field/computed `catalogDirty` tracking in `tests/composables.test.js`.
+
 ## [v2.1.0] - 2026-12-24
 ### Fixed & Improved
 - **Backend Data Safety & Performance (`code.js`):**
