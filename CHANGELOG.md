@@ -2,6 +2,13 @@
 
 All notable changes to **বিসমিল্লাহ টেলিকম — স্টক ও ইনভেন্টরি** will be documented in this file.
 
+## [v2.1.3] - 2026-12-24
+### Improved (Android Mobile UI/UX & Accessibility)
+- **Touch Targets & Tap Response:** Added `touch-action: manipulation` on interactive controls and `@media (pointer: coarse)` hit-area sizing (40×40px quantity steppers, expanded `::after` hit areas on `.icon-action-btn`, taller header/category pill controls).
+- **Safe Areas & Scroll Padding:** Added `scroll-padding-top` / `scroll-padding-bottom` on `html` so focused inputs stay clear of sticky/fixed bars, plus `env(safe-area-inset-*)` padding on `.topbar`, `.mobile-save-dock`, and `.app-toast`.
+- **Dynamic Viewport & Scroll Performance:** Replaced `min-vh-100` with `min-height: 100dvh` on `.pin-gate`, added `content-visibility: auto` on `.item-count-row`, removed eager `autofocus` on `#pin-login`, and added `beforeunload` warning for unsaved catalog edits (`catalogDirty`).
+- **Text Scaling & Polish:** Added `<meta name="text-scale" content="scale">`, `text-wrap: balance` on headings, `overflow-wrap: break-word` on `body`, `translate="no"` on shop name, tighter narrow-width `TopBar` spacing, and proper `…` ellipsis in loading/search text.
+
 ## [v2.1.2] - 2026-12-24
 ### Changed
 - **Count Tab Cache Banner:** Replaced the `এখন সেভ করুন` button in the local-cache banner with **সব মুছুন** (Clear All inputs & local cache via `clearAllInputs()`), and removed the duplicate `সব মুছুন` button from the top action bar.

@@ -100,6 +100,17 @@ onMounted(async () => {
   window.addEventListener('focus', store.refreshTodayDate, { signal })
 
   window.addEventListener(
+    'beforeunload',
+    (e) => {
+      if (store.catalogDirty.value) {
+        e.preventDefault()
+        e.returnValue = ''
+      }
+    },
+    { signal }
+  )
+
+  window.addEventListener(
     'online',
     () => {
       store.isOnline.value = true
@@ -172,11 +183,11 @@ onBeforeUnmount(() => {
   <PinLockScreen v-if="!store.isUnlocked.value" />
 
   <template v-else>
-    <main v-if="store.loadingLive.value" class="pin-gate d-flex align-items-center justify-content-center min-vh-100 p-3">
+    <main v-if="store.loadingLive.value" class="pin-gate d-flex align-items-center justify-content-center p-3">
       <div class="ledger-card p-4 text-center" style="max-width: 340px; width: 100%;">
         <div class="spinner-border text-primary mb-3" role="status" aria-label="Loading live data"></div>
-        <h1 class="h6 fw-bold mb-1">{{ store.shopName.value }}</h1>
-        <p class="small text-secondary mb-0">Google Sheet থেকে লাইভ স্টক ডাটা লোড হচ্ছে...</p>
+        <h1 class="h6 fw-bold mb-1" translate="no">{{ store.shopName.value }}</h1>
+        <p class="small text-secondary mb-0">Google Sheet থেকে লাইভ স্টক ডাটা লোড হচ্ছে…</p>
       </div>
     </main>
 
@@ -205,7 +216,7 @@ onBeforeUnmount(() => {
           <button type="button" class="btn btn-primary fw-semibold px-4" :disabled="store.saving.value" @click="store.saveCount">
             <span v-if="store.saving.value" class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
             <i v-else class="bi bi-floppy me-1" aria-hidden="true"></i>
-            {{ store.saving.value ? 'Saving...' : 'Save Stocktake' }}
+            {{ store.saving.value ? 'Saving…' : 'Save Stocktake' }}
           </button>
         </div>
       </div>

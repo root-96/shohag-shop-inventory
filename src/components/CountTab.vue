@@ -88,7 +88,7 @@ const store = useAppStore()
             <div class="input-group input-group-sm">
               <span class="input-group-text"><i class="bi bi-search" aria-hidden="true"></i></span>
               <label for="count-search" class="visually-hidden">Search items</label>
-              <input id="count-search" type="search" class="form-control" v-model.trim="store.countSearch.value" placeholder="আইটেম খুঁজুন (নাম বা নোট)...">
+              <input id="count-search" type="search" class="form-control" v-model.trim="store.countSearch.value" placeholder="আইটেম খুঁজুন (নাম বা নোট)…">
             </div>
           </div>
           <div class="col-12 col-md-7">
@@ -158,7 +158,7 @@ const store = useAppStore()
 
           <div class="item-controls">
             <div class="input-group input-group-sm flex-nowrap" style="width: auto;">
-              <button type="button" class="btn btn-outline-secondary px-2" @click="store.stepQty(it.itemId, -1)" :aria-label="'Decrease ' + it.itemName">−</button>
+              <button type="button" class="btn btn-outline-secondary px-2 qty-stepper-btn" @click="store.stepQty(it.itemId, -1)" :aria-label="'Decrease ' + it.itemName">−</button>
               <input
                 type="number"
                 min="0"
@@ -171,7 +171,7 @@ const store = useAppStore()
                 @input="store.onQtyInput(it.itemId, $event.target.value)"
                 placeholder="0"
               >
-              <button type="button" class="btn btn-outline-secondary px-2" @click="store.stepQty(it.itemId, 1)" :aria-label="'Increase ' + it.itemName">+</button>
+              <button type="button" class="btn btn-outline-secondary px-2 qty-stepper-btn" @click="store.stepQty(it.itemId, 1)" :aria-label="'Increase ' + it.itemName">+</button>
             </div>
 
             <span class="small text-secondary">×</span>
@@ -231,7 +231,7 @@ const store = useAppStore()
       <button type="button" class="btn btn-primary btn-lg px-4 fw-semibold" :disabled="store.saving.value" @click="store.saveCount">
         <span v-if="store.saving.value" class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
         <i v-else class="bi bi-floppy me-2" aria-hidden="true"></i>
-        {{ store.saving.value ? 'Saving...' : 'Save Stocktake' }}
+        {{ store.saving.value ? 'Saving…' : 'Save Stocktake' }}
       </button>
     </div>
   </section>

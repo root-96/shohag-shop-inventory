@@ -5,13 +5,13 @@ const store = useAppStore()
 </script>
 
 <template>
-  <main class="pin-gate d-flex align-items-center justify-content-center min-vh-100 p-3">
+  <main class="pin-gate d-flex align-items-center justify-content-center p-3">
     <div class="ledger-card p-4 w-100" style="max-width: 360px;">
       <div class="text-center mb-3">
         <span class="badge rounded-3 p-3 mb-2" style="background: #1E3A8A;">
           <i class="bi bi-boxes fs-4" aria-hidden="true"></i>
         </span>
-        <h1 class="h5 fw-bold mb-1">{{ store.shopName.value }}</h1>
+        <h1 class="h5 fw-bold mb-1" translate="no">{{ store.shopName.value }}</h1>
         <p id="pin-hint" class="small text-secondary mb-0">ইনভেন্টরি হিসাব দেখতে পিন দিন (দিনে একবার)</p>
       </div>
       <form @submit.prevent="store.unlockWithPin">
@@ -33,7 +33,6 @@ const store = useAppStore()
             class="form-control text-center num fw-bold pin-input"
             v-model.trim="store.pinInput.value"
             placeholder="••••"
-            autofocus
           >
           <button
             type="button"

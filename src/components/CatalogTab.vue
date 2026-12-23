@@ -84,7 +84,7 @@ const store = useAppStore()
         <div class="input-group input-group-sm" style="max-width: 250px;">
           <span class="input-group-text"><i class="bi bi-search" aria-hidden="true"></i></span>
           <label for="catalog-search" class="visually-hidden">Search catalog</label>
-          <input id="catalog-search" type="search" class="form-control" v-model.trim="store.catalogSearch.value" placeholder="খুঁজুন...">
+          <input id="catalog-search" type="search" class="form-control" v-model.trim="store.catalogSearch.value" placeholder="খুঁজুন…">
         </div>
         <select aria-label="Filter catalog category" class="form-select form-select-sm" style="width: auto;" v-model="store.catalogCatFilter.value">
           <option value="ALL">সব ক্যাটাগরি</option>
